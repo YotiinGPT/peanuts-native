@@ -1737,6 +1737,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
      * while the panel takes the controller (their releases go to the panel)
      */
     private void releaseGameInput() {
+        if (controls != null) controls.releaseTouches();
         if (!input) return;
         for (Map.Entry<Integer, HashSet<Integer>> d : gameKeys.entrySet()) for (int k : d.getValue()) Native.key(d.getKey(), k, false);
         gameKeys.clear();
@@ -1748,6 +1749,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     void pause() {
         if (!started || paused) return;
         paused = true;
+        if (controls != null) controls.releaseTouches();
         Native.lifecycle(4);
         Native.motionStop();
         if (padMotion != null) padMotion.pause();
@@ -1837,6 +1839,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     }
     private boolean resumedNow;
     @Override protected void onPause() {
+        if (controls != null) controls.releaseTouches();
         runningDisplayMode.clear(this);   // PEANUTS: a background activity keeps no display request
         resumedNow = false;
         rotationWatch.pause();   // PEANUTS: #811
