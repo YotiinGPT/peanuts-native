@@ -47,7 +47,8 @@ final class TouchControls extends View {
     private int mode = MODE_AUTO;   // the "On-screen controls" setting (setMode)
     private float opacity, scale;
     private boolean haptics;
-    private boolean swipeLook;
+    private boolean swipeLook, mobileHud, directMenuTouch;
+    private int menuTouchId = -1;
     private float lookGain;
     private static final int LOOK_MODE = 100, LOOK_IDLE = 101, LOOK_RATE = 102;
     private static final class LookSample {
@@ -112,7 +113,8 @@ final class TouchControls extends View {
         scale = prefs().getFloat("scale", 1f);
         haptics = prefs().getBoolean("haptics", true);
         swipeLook = dev.peanuts.ui.VaultStyle.active() && prefs().getBoolean("swipe_look", false);
-        lookGain = Math.max(0.25f, Math.min(3f, prefs().getFloat("look_gain", 1f)));
+        lookGain = Math.max(0.25f, Math.min(12f, prefs().getFloat("look_gain", 1f)));
+        mobileHud = dev.peanuts.ui.VaultStyle.active() && prefs().getBoolean("mobile_hud", true);
         shown = prefs().getBoolean("shown", true);
         line.setStyle(Paint.Style.STROKE);
         text.setTextAlign(Paint.Align.CENTER);
@@ -162,15 +164,16 @@ final class TouchControls extends View {
     }
 
     private void apply() {
-        if (input) Native.touchControlsEnable(active() && !editing);
+        if (input) Native.touchControlsEnable(active() && !editing && !directMenuTouch);
         resetLookSamples();
-        if (input && dev.peanuts.ui.VaultStyle.active()) Native.touch(LOOK_MODE, 0, swipeLook && active() && !editing ? lookGain : 0, 0);   // off: every touch in the picture is the game's touchscreen
+        if (input && dev.peanuts.ui.VaultStyle.active()) Native.touch(LOOK_MODE, 0, swipeLook && active() && !editing && !directMenuTouch ? lookGain : 0, 0);   // off: every touch in the picture is the game's touchscreen
         Arrays.fill(pressed, 0); Arrays.fill(prev, 0); Arrays.fill(sticks, 0);
         invalidate();
     }
 
     private void toggle() {
         shown = !shown;
+        if (!shown) directMenuTouch = false;
         prefs().edit().putBoolean("shown", shown).commit();
         Native.note("on-screen controls " + (active() ? "shown" : "hidden") + " by the user");
         apply();
@@ -342,7 +345,7 @@ final class TouchControls extends View {
     void startEditLayout() {
         if (editing || prof == null) return;
         if (onEditStart != null) onEditStart.run();
-        editing = true; shown = true; gamepad = false;
+        editing = true; shown = true; gamepad = false; directMenuTouch = false;
         Native.note("on-screen controls: the layout editor is open (screen " + prof + ")");
         apply();
     }
@@ -458,16 +461,16 @@ final class TouchControls extends View {
     /** Panel, pause and background must never leave a virtual camera axis held. */
     void releaseTouches() {
         resetLookSamples();
-        toggleId = -1;
+        toggleId = -1; menuTouchId = -1;
         removeCallbacks(longPress);
         if (input) Native.touch(MotionEvent.ACTION_CANCEL, 0, 0, 0);
         poll();
     }
     private void lookDown(MotionEvent e, int i) {
-        if (swipeLook && active()) lookSamples.put(e.getPointerId(i), new LookSample(e.getX(i), e.getY(i), e.getEventTime()));
+        if (swipeLook && active() && !directMenuTouch) lookSamples.put(e.getPointerId(i), new LookSample(e.getX(i), e.getY(i), e.getEventTime()));
     }
     private void lookMove(MotionEvent e, int i) {
-        if (!input || !swipeLook || !active()) return;
+        if (!input || !swipeLook || !active() || directMenuTouch) return;
         int id = e.getPointerId(i);
         LookSample s = lookSamples.get(id);
         if (s == null || getHeight() <= 0) return;
@@ -486,6 +489,19 @@ final class TouchControls extends View {
 
     private boolean onToggle(float x, float y) { float dx = x - tx, dy = y - ty, g = tr * 2.4f; return button && visible() && dx * dx + dy * dy <= g * g; }   // 24 units: a 48 dp target
 
+    // Manual test switch: expose the guest touchscreen without any invisible
+    // virtual button hitboxes. It does not claim that UE3 menus accept touch.
+    private boolean menuTouchButton(float x, float y) {
+        float dx=x-(tx+5f*tr), dy=y-ty;
+        return dev.peanuts.ui.VaultStyle.active() && active() && dx*dx+dy*dy <= 3.24f*tr*tr;
+    }
+    private void setDirectMenuTouch(boolean on) {
+        releaseTouches();
+        directMenuTouch=on;
+        apply();
+        Native.note("BL2 direct guest touchscreen: " + (on ? "on" : "off"));
+    }
+
     @Override public boolean onTouchEvent(MotionEvent e) {
         if (editing) return editTouch(e);
         int act = e.getActionMasked();
@@ -493,6 +509,10 @@ final class TouchControls extends View {
             case MotionEvent.ACTION_DOWN:
             case MotionEvent.ACTION_POINTER_DOWN: {
                 int i = e.getActionIndex(), id = e.getPointerId(i);
+                if (menuTouchId < 0 && menuTouchButton(e.getX(i), e.getY(i))) {
+                    menuTouchId = id;
+                    return true;
+                }
                 if (toggleId < 0 && onToggle(e.getX(i), e.getY(i))) {
                     toggleId = id; toggleLong = false;
                     postDelayed(longPress, 600);
@@ -504,7 +524,7 @@ final class TouchControls extends View {
                 break;
             }
             case MotionEvent.ACTION_MOVE:
-                for (int i = 0; i < e.getPointerCount(); i++) if (e.getPointerId(i) != toggleId) {
+                for (int i = 0; i < e.getPointerCount(); i++) if (e.getPointerId(i) != toggleId && e.getPointerId(i) != menuTouchId) {
                     send(act, e.getPointerId(i), e.getX(i), e.getY(i));
                     lookMove(e, i);
                 }
@@ -513,6 +533,11 @@ final class TouchControls extends View {
             case MotionEvent.ACTION_POINTER_UP: {
                 int i = e.getActionIndex(), id = e.getPointerId(i);
                 lookSamples.remove(id);
+                if (id == menuTouchId) {
+                    menuTouchId = -1;
+                    if (menuTouchButton(e.getX(i), e.getY(i))) setDirectMenuTouch(!directMenuTouch);
+                    return true;
+                }
                 if (id == toggleId) {
                     toggleId = -1;
                     removeCallbacks(longPress);
@@ -523,7 +548,7 @@ final class TouchControls extends View {
                 break;
             }
             case MotionEvent.ACTION_CANCEL:
-                toggleId = -1;
+                toggleId = -1; menuTouchId = -1;
                 removeCallbacks(longPress);
                 resetLookSamples();
                 send(act, 0, 0, 0);
@@ -571,12 +596,23 @@ final class TouchControls extends View {
             if (!on) c.drawLine(tx - tr * 0.65f, ty + tr * 0.65f, tx + tr * 0.65f, ty - tr * 0.65f, line);
         }
         if (!on) return;
-        drawControls(c);
+        if (dev.peanuts.ui.VaultStyle.active()) {
+            float mx=tx+5f*tr;
+            fill.setColor(directMenuTouch ? 0xb02578bb : 0x40000000);
+            line.setColor(directMenuTouch ? 0xff9cddff : 0x99ffffff);
+            c.drawCircle(mx,ty,1.55f*tr,fill); c.drawCircle(mx,ty,1.55f*tr,line);
+            // A finger touching a screen, distinct from the game's pause menu.
+            rect.set(mx-.85f*tr,ty-.85f*tr,mx+.85f*tr,ty+.85f*tr);
+            c.drawRoundRect(rect,.15f*tr,.15f*tr,line);
+            c.drawLine(mx,ty+.60f*tr,mx,ty-.18f*tr,line);
+            c.drawCircle(mx,ty-.23f*tr,.18f*tr,line);
+        }
+        if (!directMenuTouch) drawControls(c);
     }
 
     private void drawControls(Canvas c) {
         for (int i = 0; i < n; i++) {
-            if (!editing && swipeLook && kind[i] == STICK && stick[i] == 1) continue;
+            if (!editing && swipeLook && !directMenuTouch && kind[i] == STICK && stick[i] == 1) continue;
             boolean held = pressed[i] != 0;
             fill.setColor(held ? Color.argb(alpha(0.55f), 255, 255, 255) : Color.argb(alpha(0.35f), 0, 0, 0));
             line.setColor(Color.argb(alpha(0.9f), 255, 255, 255));
@@ -593,7 +629,11 @@ final class TouchControls extends View {
                 }
                 text.setColor(held ? Color.argb(alpha(1f), 0, 0, 0) : Color.argb(alpha(1f), 255, 255, 255));
                 text.setTextSize(r[i] * (label[i].length() > 1 ? 0.72f : 0.95f));
-                c.drawText(label[i], cx[i], cy[i] - (text.descent() + text.ascent()) / 2, text);
+                if (mobileHud && VaultHudIcons.draw(c,line,label[i],cx[i],cy[i]-.13f*r[i],r[i]*.83f,text.getColor())) {
+                    // Small original key hint: the console menus still say A/B/X/Y.
+                    text.setTextSize(r[i]*.31f);
+                    c.drawText(label[i],cx[i],cy[i]+r[i]*.65f,text);
+                } else c.drawText(label[i], cx[i], cy[i] - (text.descent() + text.ascent()) / 2, text);
             }
         }
     }
@@ -688,8 +728,8 @@ final class TouchControls extends View {
             box.addView(look);
             TextView sensitivity = new TextView(ctx);
             SeekBar gain = new SeekBar(ctx);
-            gain.setMax(275); gain.setProgress(Math.round(lookGain * 100) - 25);
-            gain.setKeyProgressIncrement(5);
+            gain.setMax(1175); gain.setProgress(Math.round(lookGain * 100) - 25);
+            gain.setKeyProgressIncrement(25);
             Runnable caption = () -> sensitivity.setText(dev.peanuts.ui.VaultLocale.tr(ctx, "Camera sensitivity") + ": " + Math.round(lookGain * 100) + "%");
             caption.run();
             sensitivity.setEnabled(swipeLook); gain.setEnabled(swipeLook);
@@ -704,7 +744,7 @@ final class TouchControls extends View {
             gain.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
                 @Override public void onProgressChanged(SeekBar bar, int value, boolean user) {
                     lookGain = (value + 25) / 100f; caption.run();
-                    if (input && swipeLook && active()) { resetLookSamples(); Native.touch(LOOK_MODE, 0, lookGain, 0); }
+                    if (input && swipeLook && active() && !directMenuTouch) { resetLookSamples(); Native.touch(LOOK_MODE, 0, lookGain, 0); }
                     if (user) prefs().edit().putFloat("look_gain", lookGain).apply();
                 }
                 @Override public void onStartTrackingTouch(SeekBar bar) {}
@@ -714,6 +754,17 @@ final class TouchControls extends View {
             hint.setText("Drag the free right half to aim. Buttons and movement still work.");
             dev.peanuts.ui.VaultLocale.localize(hint);
             box.addView(hint);
+            CheckBox icons = new CheckBox(ctx);
+            icons.setText("Borderlands action icons");
+            icons.setChecked(mobileHud);
+            dev.peanuts.ui.VaultLocale.localize(icons);
+            icons.setOnCheckedChangeListener((b,on) -> {
+                mobileHud=on; prefs().edit().putBoolean("mobile_hud",on).commit(); invalidate();
+            });
+            box.addView(icons);
+            TextView menuHint = new TextView(ctx);
+            menuHint.setText("Screen-touch test: tap the screen icon at the top to switch between direct game touch and the HUD. Game menu support is not guaranteed.");
+            dev.peanuts.ui.VaultLocale.localize(menuHint); box.addView(menuHint);
         }
         TextView ol = new TextView(ctx), sl = new TextView(ctx);
         SeekBar os = new SeekBar(ctx), ss = new SeekBar(ctx);
