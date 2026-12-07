@@ -196,7 +196,58 @@ static void t_fit(void) {
     vka_fit_rect(2400, 1080, 1920, 1080, 0, 10, 5000, 5000, r); CHECK(r[2] == 960 && r[3] == 540, "below 50 %% reads as 50: %d %d", r[2], r[3]);
     vka_fit_rect(2400, 1080, 1920, 1080, 0, 0, 5000, 5000, r); CHECK(r[2] == 1920 && r[3] == 1080, "0 (unset) reads as 100");
 }
+
+static void t_swipe_camera(void) {
+    nxin_touch t; nxin_touch_init(&t);
+    uint64_t b; int32_t lx, ly, rx, ry;
+    nxin_finger f[16];
+    nxhost_touch_control *l = &t.c[stick(&t, 0)];
+    nxhost_touch_control *fire = &t.c[ctl(&t, DM_BTN_ZR)];
+    nxhost_touch_control *right = &t.c[stick(&t, 1)];
+    // Default behavior is unchanged: open picture goes to the touchscreen.
+    CHECK(nxin_touch_event(&t, AM_DOWN, 1, .60f, .40f) == 2, "swipe off");
+    nxin_touch_event(&t, AM_UP, 1, 0, 0);
+    nxin_touch_event(&t, AM_LOOK_MODE, 0, 1, 0);
+    CHECK(nxin_touch_event(&t, AM_DOWN, 1, l->x, l->y) == 1, "left stick");
+    nxin_touch_event(&t, AM_MOVE, 1, l->x, l->y - l->r * .6f);
+    CHECK(nxin_touch_event(&t, AM_POINTER_DOWN, 2, .60f, .40f) == 1, "right half captures camera");
+    CHECK(nxin_touch_fingers(&t, f, 16) == 0, "not a guest touch");
+    CHECK(nxin_touch_event(&t, AM_POINTER_DOWN, 3, fire->x, fire->y) == 1, "fire still works");
+    CHECK(nxin_touch_event(&t, AM_LOOK_RATE, 2, .025f, -.015f) == 1, "swipe velocity");
+    nxin_touch_pad(&t, &b, &lx, &ly, &rx, &ry);
+    CHECK((b & DM_BTN_ZR) && ly > 0 && rx > 0 && ry > 0, "walk, aim, shoot simultaneously");
+    int32_t base = rx;
+    CHECK(nxin_touch_event(&t, AM_POINTER_DOWN, 4, right->x, right->y) == 0, "one camera owner");
+    CHECK(nxin_touch_event(&t, AM_LOOK_RATE, 4, -.5f, 0) == 0, "second finger cannot steal aim");
+    nxin_touch_event(&t, AM_POINTER_UP, 4, 0, 0);
+    nxin_touch_event(&t, AM_LOOK_IDLE, 0, 0, 0);
+    nxin_touch_pad(&t, &b, &lx, &ly, &rx, &ry);
+    CHECK(rx == 0 && ry == 0 && ly > 0 && (b & DM_BTN_ZR), "idle only clears aim");
+    nxin_touch_event(&t, AM_LOOK_RATE, 2, -1, 1);
+    nxin_touch_pad(&t, &b, &lx, &ly, &rx, &ry);
+    CHECK(rx < 0 && ry < 0 && hypot((double)rx, (double)ry) <= DM_STICK_MAX + 2, "axis clamp and direction");
+    nxin_touch_event(&t, AM_POINTER_UP, 2, 0, 0);
+    nxin_touch_pad(&t, &b, &lx, &ly, &rx, &ry);
+    CHECK(rx == 0 && ry == 0 && ly > 0 && (b & DM_BTN_ZR), "release only clears aim");
+    nxin_touch_event(&t, AM_LOOK_MODE, 0, 2, 0);
+    nxin_touch_event(&t, AM_DOWN, 2, .60f, .40f);
+    nxin_touch_event(&t, AM_LOOK_RATE, 2, .025f, 0);
+    nxin_touch_pad(&t, &b, &lx, &ly, &rx, &ry);
+    CHECK(rx > base, "adjustable sensitivity");
+    nxin_touch_event(&t, AM_CANCEL, 0, 0, 0);
+    nxin_touch_pad(&t, &b, &lx, &ly, &rx, &ry);
+    CHECK(rx == 0 && ry == 0 && t.np == 0, "cancel clears all");
+    nxin_touch_event(&t, AM_DOWN, 2, .60f, .40f);
+    nxin_touch_event(&t, AM_LOOK_RATE, 2, .02f, 0);
+    CHECK(nxin_touch_set_layout(&t, NULL, 0, NULL) == 1 && t.sx[1] == 0, "layout clears aim");
+    nxin_touch_event(&t, AM_LOOK_MODE, 0, 0, 0);
+    CHECK(nxin_touch_event(&t, AM_DOWN, 1, .60f, .40f) == 2, "original touchscreen restored");
+    nxin_touch_event(&t, AM_UP, 1, 0, 0);
+    CHECK(nxin_touch_event(&t, AM_DOWN, 2, right->x, right->y) == 1, "original right stick restored");
+}
+
 int main(void) {
+    t_swipe_camera();
     t_map(); t_fit();
     t_keys(); t_pad(); t_anti_dz(); t_touch(); t_layout(); t_motion(); t_shake();   // PEANUTS(upstream-candidate)
     if (fails) { printf("t_android_input: %d failures\n", fails); return 1; }
