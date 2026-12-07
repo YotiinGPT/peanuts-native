@@ -290,7 +290,7 @@ jobs:
           from pathlib import Path
           from PIL import Image
           files=list(Path("android/app/src/main/assets/vault_achievements").glob("*.png"))
-          assert 0 < len(files) <= 75, "No artwork or unexpected count"
+          assert len(files) == 75, "Expected all 75 verified artwork files"
           for p in files:
               with Image.open(p) as im:
                   assert im.width == im.height and 32 <= im.width <= 128
@@ -414,7 +414,7 @@ jobs:
               from pathlib import Path
               expected={p.name for p in Path("android/app/src/main/assets/vault_achievements").glob("*.png")}
               packaged={n.rsplit("/",1)[-1] for n in z.namelist() if n.startswith("assets/vault_achievements/") and n.endswith(".png")}
-              assert expected and packaged==expected, (len(expected),len(packaged))
+              assert len(expected)==75 and packaged==expected, (len(expected),len(packaged))
               print(f"APK artwork coverage: {len(packaged)}/75")
               data=z.read("assets/vault_ptbr_rev4.dat")
               assert hashlib.sha256(data).hexdigest()=="e3d811dea6f656bc930e8d7cc0e8bc55099d8f7c91ed362d1c61b6d80fb042ac"

@@ -1,0 +1,533 @@
+{
+  "source": "User-saved Exophase BL2 Steam achievements page, 2026-12-07; original game artwork belongs to its rights holders.",
+  "game_id": 49520,
+  "width": 64,
+  "height": 64,
+  "entries": [
+    {
+      "key": "first_gun",
+      "title": "First One's Free",
+      "image_id": "130g607",
+      "sha256": "bbcc53aa4013d5775cb59c9aee990eab8291ae72f538dddf10287b4cecfcddeb",
+      "url": "https://m.exophase.com/steam/awards/s/130g607.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "best_minion",
+      "title": "Dragon Slayer",
+      "image_id": "350jg00",
+      "sha256": "e8714dd698f48b374468f6696ad127cf134a7412b0ce9075dfa985a6cccbeeb9",
+      "url": "https://m.exophase.com/steam/awards/s/350jg00.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "road_sanctuary",
+      "title": "A Road Less Traveled",
+      "image_id": "774g345",
+      "sha256": "c3239c26766c9760522d77d0a55d5dcb0d22bcc2fba53c4bb2aecadd870e0a3f",
+      "url": "https://m.exophase.com/steam/awards/s/774g345.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "plan_b",
+      "title": "New In Town",
+      "image_id": "5536j3b",
+      "sha256": "b4950100e81aaf4350be2bcf2a575001ac00e9ca9693ccac0023571cb115ce04",
+      "url": "https://m.exophase.com/steam/awards/s/5536j3b.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "firehawk",
+      "title": "An Old Flame",
+      "image_id": "00dbedb",
+      "sha256": "2f510c839e0f0549535998f61354bdee3b4b285bc16c192dd1ee812cfd11322f",
+      "url": "https://m.exophase.com/steam/awards/s/00dbedb.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "rescue",
+      "title": "No Man Left Behind",
+      "image_id": "8j6e76b",
+      "sha256": "8da3eb1165977ab9b6bfec5fde852f416635f194552ed8be526a324f75cb1474",
+      "url": "https://m.exophase.com/steam/awards/s/8j6e76b.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "train",
+      "title": "Wilhelm Screamed",
+      "image_id": "ee16514",
+      "sha256": "e8e47716963b84b7b278fcf48d4787090da3808fd634fcb7b1753c9d7c9fe12a",
+      "url": "https://m.exophase.com/steam/awards/s/ee16514.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "rising_action",
+      "title": "Sky's The Limit",
+      "image_id": "4014d18",
+      "sha256": "56e6c39829557ad63fcf81f0e50943769d180f1f83b573d1e8980a4b9405698b",
+      "url": "https://m.exophase.com/steam/awards/s/4014d18.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "flying_city",
+      "title": "Can See My House From Here",
+      "image_id": "6d5b15j",
+      "sha256": "3618b59824a9134d92833bde9af64765c4812e88cae43f28358c414b7f9e0b83",
+      "url": "https://m.exophase.com/steam/awards/s/6d5b15j.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "wildlife",
+      "title": "Farewell, Old Girl",
+      "image_id": "b86e161",
+      "sha256": "3cb39be71338bc627d640efa5cf013f88646cb80506ab0e4fd48cdb0f2a2e3b1",
+      "url": "https://m.exophase.com/steam/awards/s/b86e161.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "slab",
+      "title": "Got The Band Back Together",
+      "image_id": "gj3g43b",
+      "sha256": "a9565b1b7bb4b0ec129a9159052fed01582b2bc95f2ac8b5bc2bf524ad26ef2a",
+      "url": "https://m.exophase.com/steam/awards/s/gj3g43b.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "identity",
+      "title": "Identity Theft",
+      "image_id": "dg14ebj",
+      "sha256": "dce3cfdecefb4f6a60af74a049864e9ad9d36f58d3f714679b90061bc1f7cf3a",
+      "url": "https://m.exophase.com/steam/awards/s/dg14ebj.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "angel",
+      "title": "An Angel's Wish",
+      "image_id": "j054ge0",
+      "sha256": "0d5e8ab1055ac5e562301d7eb9ddda8b371c8c5848d2c002c584a01b47bd3e69",
+      "url": "https://m.exophase.com/steam/awards/s/j054ge0.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "bombs",
+      "title": "Bombs Away",
+      "image_id": "130g6j7",
+      "sha256": "eff0be34653fc883f79b8967fa4c6f631e3ca509c3220d208ef3901294510093",
+      "url": "https://m.exophase.com/steam/awards/s/130g6j7.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "mining",
+      "title": "Knowing Is Half The Battle",
+      "image_id": "350jg60",
+      "sha256": "2bcebdb1dac6d0e591eb276ce7681506e9d7581c301d68cf7ea245aecb80c83c",
+      "url": "https://m.exophase.com/steam/awards/s/350jg60.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "jack",
+      "title": "Cool Story, Bro",
+      "image_id": "774g355",
+      "sha256": "8ca0e62d06a65d480d94af5a522e87c53af40eac934d0393ba43e587262a573b",
+      "url": "https://m.exophase.com/steam/awards/s/774g355.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "challenge",
+      "title": "Challenge Accepted",
+      "image_id": "5536jgb",
+      "sha256": "6c4d131335c0477b2222351a6d9d761b4b1628020af86847da90ce2e609ef764",
+      "url": "https://m.exophase.com/steam/awards/s/5536jgb.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "goliath",
+      "title": "Goliath, Meet David",
+      "image_id": "00dbejb",
+      "sha256": "d9ccfd250580a6c2e6b49b89c27da9ed80739ba072c1664266129c7d90221945",
+      "url": "https://m.exophase.com/steam/awards/s/00dbejb.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "slaughter",
+      "title": "Went Five Rounds",
+      "image_id": "8j6e70b",
+      "sha256": "2d738a483b22349309d908fe82800c1337ce25b98766303d1bd10df3dab9d6bd",
+      "url": "https://m.exophase.com/steam/awards/s/8j6e70b.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "level5",
+      "title": "Not Quite Dead",
+      "image_id": "ee165g4",
+      "sha256": "0406a7f2dd1d8634531f99438b61b0739a73f23ee82f5fe54b6bc82f82d58637",
+      "url": "https://m.exophase.com/steam/awards/s/ee165g4.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "level10",
+      "title": "Better Than You Were",
+      "image_id": "4014db8",
+      "sha256": "11312caaa1a14da339e8a0b44d3d4b51641cba614dcf23f83d1ad56f3776023d",
+      "url": "https://m.exophase.com/steam/awards/s/4014db8.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "level25",
+      "title": "Always Improving",
+      "image_id": "6d5b13j",
+      "sha256": "1e22ade79a57ce85d5e08e81298b9343a077d6b021773b893e2793de5f479192",
+      "url": "https://m.exophase.com/steam/awards/s/6d5b13j.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "level50",
+      "title": "Capped Out... For Now",
+      "image_id": "b86e141",
+      "sha256": "25288346fa2b9f6506ab7ad40b4c7f15e93b4a19db89beede72648427b0871d9",
+      "url": "https://m.exophase.com/steam/awards/s/b86e141.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "arctic",
+      "title": "Arctic Explorer",
+      "image_id": "gj3g45b",
+      "sha256": "d6133535abdcfae56b949d39dab36c3363477f10a40a38f1e15a035ead34df3d",
+      "url": "https://m.exophase.com/steam/awards/s/gj3g45b.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "urban",
+      "title": "Urban Explorer",
+      "image_id": "dg14e8j",
+      "sha256": "7f0e21a469ec995bfcab1ce44188dae753ea48731e94c7d8ec282f087b75ddf8",
+      "url": "https://m.exophase.com/steam/awards/s/dg14e8j.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "highlands",
+      "title": "Highlands Explorer",
+      "image_id": "j054g10",
+      "sha256": "a264ec428f9b4e344fe9eacbf71f0faaf69348ea04c8c5c035bc438c4f5d033e",
+      "url": "https://m.exophase.com/steam/awards/s/j054g10.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "blight",
+      "title": "Blight Explorer",
+      "image_id": "130g617",
+      "sha256": "2a3d6b2c72c63179fa35c5530c851aced977148f43f773a330147944d811c5e4",
+      "url": "https://m.exophase.com/steam/awards/s/130g617.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "world",
+      "title": "World Traveler",
+      "image_id": "350jg40",
+      "sha256": "79d2f1506b3156c89254447954d86cabde5266707c887320e04ff8ae559f4cce",
+      "url": "https://m.exophase.com/steam/awards/s/350jg40.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "moxxi_tip",
+      "title": "Sugar Daddy",
+      "image_id": "774g3d5",
+      "sha256": "b8d55b830421592b2957da04b854c14b490193156f51034c4825793618535921",
+      "url": "https://m.exophase.com/steam/awards/s/774g3d5.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "purple",
+      "title": "Decked Out",
+      "image_id": "5536jbb",
+      "sha256": "ecd1654650ad9a8b7e7273cda355ed97799b10a59ca20e01296192b9a04d6a42",
+      "url": "https://m.exophase.com/steam/awards/s/5536jbb.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "turret",
+      "title": "Sabre Rattler",
+      "image_id": "00dbe1b",
+      "sha256": "9a7e9be52a8993efa590a66628172bc3bce42b5201c797384093db7d3d89613c",
+      "url": "https://m.exophase.com/steam/awards/s/00dbe1b.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "phaselock",
+      "title": "Phased and Confused",
+      "image_id": "8j6e74b",
+      "sha256": "28d04105a0bae55ecc13438568e72207e99ce7b51949345f6c525e6f70da306b",
+      "url": "https://m.exophase.com/steam/awards/s/8j6e74b.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "gunzerk",
+      "title": "So Much Blood!",
+      "image_id": "ee16584",
+      "sha256": "0aa43c4d33569a048edc9b234f49babbc4494b7843c294d0e10723b8c3f776b5",
+      "url": "https://m.exophase.com/steam/awards/s/ee16584.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "chubby",
+      "title": "Cute Loot",
+      "image_id": "4014d68",
+      "sha256": "f3fc4e2ad39ac941a5283c8609993250c6307a4eaea4a04aef4584dd3ac243f2",
+      "url": "https://m.exophase.com/steam/awards/s/4014d68.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "mamaril",
+      "title": "Tribute To A Vault Hunter",
+      "image_id": "6d5b1gj",
+      "sha256": "6e727bae5c1146f683bf20198347d9c3d1a6730186c9de8e318e9079aae769d0",
+      "url": "https://m.exophase.com/steam/awards/s/6d5b1gj.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "donkey",
+      "title": "Definitely An Italian Plumber",
+      "image_id": "b86e131",
+      "sha256": "4381d8f37e5abbfb5ce398455393dde0c0a4d151180926929a3c6ab7fd71ba9e",
+      "url": "https://m.exophase.com/steam/awards/s/b86e131.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "tediore",
+      "title": "High-Flying Hurler",
+      "image_id": "gj3g47b",
+      "sha256": "7c768ba2f547561a9e77d22418c6e348654fc7bf4865826c2a18f950265b9056",
+      "url": "https://m.exophase.com/steam/awards/s/gj3g47b.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "tokens",
+      "title": "Token Gesture",
+      "image_id": "dg14e4j",
+      "sha256": "f93ea76a79d8b046df7a9c17c57633588b42bce723fb31189b0e5e5da12ae96a",
+      "url": "https://m.exophase.com/steam/awards/s/dg14e4j.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "rainbow",
+      "title": "What does it mean?",
+      "image_id": "j054g40",
+      "sha256": "ae89028d79151df13d672e3ce6a3e98cf11f365a201eeed51d7cafda84546e4b",
+      "url": "https://m.exophase.com/steam/awards/s/j054g40.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "deception",
+      "title": "Unseen Predator",
+      "image_id": "130g6g7",
+      "sha256": "5a0b07f604644994ddec6206f98a17e67c30c0c6dcdbab5072ce8623fcc8fbba",
+      "url": "https://m.exophase.com/steam/awards/s/130g6g7.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "constructor",
+      "title": "Build Buster",
+      "image_id": "350jgj0",
+      "sha256": "729fd30ee5512263b9c030239656b3bcdc31f1b883c098bbb7e801a5549fab7a",
+      "url": "https://m.exophase.com/steam/awards/s/350jgj0.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "face",
+      "title": "Well, That Was Easy",
+      "image_id": "774g3g5",
+      "sha256": "072fa1a8341c6a01b3f5d07c30af4fb6adc0b64bd86456ce0fe68358c9aafb05",
+      "url": "https://m.exophase.com/steam/awards/s/774g3g5.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "customization",
+      "title": "How Do I Look?",
+      "image_id": "4014d46",
+      "sha256": "846a50d55f6d727a0c03581c6f8c267b93aba3344175f7f47903c81cb5b6024e",
+      "url": "https://m.exophase.com/steam/awards/s/4014d46.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "terra",
+      "title": "Thresher Thrashed",
+      "image_id": "6d5b1bb",
+      "sha256": "954c3754c752042efd688462f1b0277592d2a18011f7c87d6947228896a3a336",
+      "url": "https://m.exophase.com/steam/awards/s/6d5b1bb.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "friend",
+      "title": "Friendship Rules",
+      "image_id": "b86e1eb",
+      "sha256": "5ddffd480c8147c93346a2aec0780ac1e194dbef154e73546b911bbdbf1da05d",
+      "url": "https://m.exophase.com/steam/awards/s/b86e1eb.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "black_market",
+      "title": "Better Than Money",
+      "image_id": "gj3g4ge",
+      "sha256": "71ead076ad2ca3505a42290946075734e90cbe256b3f28d2f8dc7dc2582e19b7",
+      "url": "https://m.exophase.com/steam/awards/s/gj3g4ge.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "highfive",
+      "title": "Up High, Down Low",
+      "image_id": "dg14e43",
+      "sha256": "a4d95f19e7c74ede973f26bc3084c1d2502edc94dd81213c904703307d6554b5",
+      "url": "https://m.exophase.com/steam/awards/s/dg14e43.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "side20",
+      "title": "Bounty Hunter",
+      "image_id": "j054g43",
+      "sha256": "dce2e315e011eeecb1d3d9516c2e7cf9adca9c2efc001d68888d85ea7c4b9335",
+      "url": "https://m.exophase.com/steam/awards/s/j054g43.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "side_all",
+      "title": "Did It All",
+      "image_id": "130g6g6",
+      "sha256": "513570abbc6fb1c833e1fb88d2a288e7b35e25076e50bb560cb8b7a693a22741",
+      "url": "https://m.exophase.com/steam/awards/s/130g6g6.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "fyrestone",
+      "title": "Feels Like The First Time",
+      "image_id": "350jgj1",
+      "sha256": "ca8fee0d7888bfa64d8205360308925ed3e44c8ee74aef30c4cac14c9fd511ad",
+      "url": "https://m.exophase.com/steam/awards/s/350jgj1.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "treasure",
+      "title": "Treasure Hunter",
+      "image_id": "774g36j",
+      "sha256": "d3fc39cb3140ed06c449859e6c0ca39c7080bdb28c527ff33016166c499c050c",
+      "url": "https://m.exophase.com/steam/awards/s/774g36j.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "gadabout",
+      "title": "Gadabout",
+      "image_id": "5536j15",
+      "sha256": "49006731c15faab8d93969c5db06bbe8805eb98c8d42df0f0ca01dd00e0a6735",
+      "url": "https://m.exophase.com/steam/awards/s/5536j15.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "completionist",
+      "title": "Completionist",
+      "image_id": "00dbe63",
+      "sha256": "c99bbbe4611c9b477579d920a2c98b2bd4da39f42541bd4282138f463072adb9",
+      "url": "https://m.exophase.com/steam/awards/s/00dbe63.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "explosive",
+      "title": "Explosive",
+      "image_id": "8j6e7b6",
+      "sha256": "ec49cbfb1edc38f330e3ec4d9de4f9201d0bb79176645f5b9ee0e0482ba9b12d",
+      "url": "https://m.exophase.com/steam/awards/s/8j6e7b6.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "motorhead",
+      "title": "Motorhead",
+      "image_id": "ee165jg",
+      "sha256": "2e9a6e88882a15cc53c6818e34768d1c500c3cf23b88fb116facef9945351179",
+      "url": "https://m.exophase.com/steam/awards/s/ee165jg.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "obsessed",
+      "title": "Obsessed",
+      "image_id": "4014dj6",
+      "sha256": "fe49c1447675cb8b93a6613df7eebff387ae2ff97d37f5a988a0035cc05aaa9a",
+      "url": "https://m.exophase.com/steam/awards/s/4014dj6.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "boney",
+      "title": "I Totes Planned That Boss",
+      "image_id": "3567gd6",
+      "sha256": "b34f287447029db20d36ef98c060d8ebda38500f74d4d6856aa34cef70ea2962",
+      "url": "https://m.exophase.com/steam/awards/s/3567gd6.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "knight",
+      "title": "Yaaaaaay",
+      "image_id": "775036d",
+      "sha256": "a0b8739fef982761657fe9a4403b7577b46842b5b86985c9394a49ab86598f5e",
+      "url": "https://m.exophase.com/steam/awards/s/775036d.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "queen",
+      "title": "Shorty, You So Best",
+      "image_id": "55g7j16",
+      "sha256": "11ecc210191ca5b26d5c7404164b43f1fa7ea8ba61cdbcdd423576eca46e2fd4",
+      "url": "https://m.exophase.com/steam/awards/s/55g7j16.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "feed",
+      "title": "Girl's Gotta Eat",
+      "image_id": "00j3e66",
+      "sha256": "84f22b37e3dca4defeb24ae6160a6f1ff91583f5a57f403c7a35c546f84afe08",
+      "url": "https://m.exophase.com/steam/awards/s/00j3e66.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "darkness",
+      "title": "It's Like That One Video",
+      "image_id": "8j057bg",
+      "sha256": "92f759b761bf96afbec8234c06deedcf04df8c9f69471cfac7972076cc9c4347",
+      "url": "https://m.exophase.com/steam/awards/s/8j057bg.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "swords",
+      "title": "They Was All \"Hey That's Mine\"",
+      "image_id": "eeg35j7",
+      "sha256": "6e75dcf51c5b417b96e051e43ed09ddd47d1f1efedecf3a6682a36e886076643",
+      "url": "https://m.exophase.com/steam/awards/s/eeg35j7.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "murderlin",
+      "title": "Dang Girl You Ace At This Game",
+      "image_id": "40bedjg",
+      "sha256": "780b1e1b3971bcec5c4cc295175495830ff968fc20ac9c2853ed5706d0d39d53",
+      "url": "https://m.exophase.com/steam/awards/s/40bedjg.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "amulet",
+      "title": "Hmmmmm",
+      "image_id": "6d371e1",
+      "sha256": "eb7f35cd12696bc13f03d563ba2b43e3cc728f53c841f7a9ff56cf1a4e9ef4d8",
+      "url": "https://m.exophase.com/steam/awards/s/6d371e1.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "dice",
+      "title": "Keep Rollin' Rollin' Rollin'",
+      "image_id": "b84g1bd",
+      "sha256": "4505c496388e10f903117ca15809180af1b1f8bd4f42ee06acbc7e72eeb0ef9c",
+      "url": "https://m.exophase.com/steam/awards/s/b84g1bd.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "dragons",
+      "title": "Make it Raaaaaid",
+      "image_id": "gj514e0",
+      "sha256": "977b0a21c8f3059f006219dad95a2525963cb9145bab852aea4b7514626852ce",
+      "url": "https://m.exophase.com/steam/awards/s/gj514e0.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "nakayama",
+      "title": "Face Off",
+      "image_id": "6d5b1eb",
+      "sha256": "686be02674918995875091561b49a573f9e362ce587c0e61643857e65525d689",
+      "url": "https://m.exophase.com/steam/awards/s/6d5b1eb.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "done",
+      "title": "Done That",
+      "image_id": "b86e1bb",
+      "sha256": "b42c8d4eac7c1e1d768e359fc2ae2471b3cd95956b6bdd27fc0ac8f36172348f",
+      "url": "https://m.exophase.com/steam/awards/s/b86e1bb.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "been",
+      "title": "Been There",
+      "image_id": "gj3g48e",
+      "sha256": "056aecf2cd89a936bc37e8d38abbf66feee88e6534e1d3e3094ead8de9bc1864",
+      "url": "https://m.exophase.com/steam/awards/s/gj3g48e.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "firewall",
+      "title": "Anyway, Here's \"Firewall\"",
+      "image_id": "1djg11j",
+      "sha256": "645e732da177d0fa351bff64aee5116b5244b7be702141576d14525ab5055cc3",
+      "url": "https://m.exophase.com/steam/awards/s/1djg11j.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "moonshot",
+      "title": "Chocolate Chip Confirmed",
+      "image_id": "3e6j444",
+      "sha256": "02568dcb8cc824d6109b619b67b927c7706ed329b1d0cded77b59e4d14da6f98",
+      "url": "https://m.exophase.com/steam/awards/s/3e6j444.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "haderax",
+      "title": "Spicy Boy",
+      "image_id": "7e5gddg",
+      "sha256": "417b876bb06c0a26f3dc12bcafec8d9011e10070d136b9a60d9d781f2eb15c55",
+      "url": "https://m.exophase.com/steam/awards/s/7e5gddg.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "darkweb",
+      "title": "Decrypted!",
+      "image_id": "54g6bb1",
+      "sha256": "87fd41d62da461868e0e8b25b0b24d9be09832c3f179c8f6b57a4a5f8ef1306c",
+      "url": "https://m.exophase.com/steam/awards/s/54g6bb1.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "painbow",
+      "title": "Painbow Connection",
+      "image_id": "0gjb11g",
+      "sha256": "7fe86064ee2e72b78608dc09012947a5eb5cc7c471588d302d78a4f0ac511346",
+      "url": "https://m.exophase.com/steam/awards/s/0gjb11g.png?d958ac00ab458fcf0189bd98449df248"
+    },
+    {
+      "key": "paradise",
+      "title": "3 or Bust",
+      "image_id": "8g0e448",
+      "sha256": "f8bae4c7be38179eb1b52797fbca43004416c3ad0afbd4392c71f01333c51513",
+      "url": "https://m.exophase.com/steam/awards/s/8g0e448.png?d958ac00ab458fcf0189bd98449df248"
+    }
+  ]
+}

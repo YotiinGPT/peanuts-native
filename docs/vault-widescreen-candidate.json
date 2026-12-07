@@ -1,0 +1,93 @@
+{
+  "status": "unvalidated, disabled; candidate only",
+  "title_id": "010096F00FF22000",
+  "version": "1.0.2",
+  "build_id": "f7c233469f20ee3f2383f3cd5bcf775a",
+  "nso_sha256": "5d8ea49daa2f7e07b6b55a64f00bf965cba0575a2984d4d438d7d23fe59d79a1",
+  "aspect": "13:6",
+  "handheld": [
+    1560,
+    720
+  ],
+  "docked": [
+    2340,
+    1080
+  ],
+  "patches": [
+    {
+      "offset": "0x01294e48",
+      "expected_word": "5280a01c",
+      "replacement_word": "5280c31c"
+    },
+    {
+      "offset": "0x01294e4c",
+      "expected_word": "32190ffd",
+      "replacement_word": "5281249d"
+    },
+    {
+      "offset": "0x012954ac",
+      "expected_word": "5280a009",
+      "replacement_word": "5280c309"
+    },
+    {
+      "offset": "0x012954b0",
+      "expected_word": "32190fea",
+      "replacement_word": "5281248a"
+    },
+    {
+      "offset": "0x0129773c",
+      "expected_word": "5280a009",
+      "replacement_word": "5280c309"
+    },
+    {
+      "offset": "0x01297740",
+      "expected_word": "32190fea",
+      "replacement_word": "5281248a"
+    },
+    {
+      "offset": "0x0129788c",
+      "expected_word": "5280a009",
+      "replacement_word": "5280c309"
+    },
+    {
+      "offset": "0x01297890",
+      "expected_word": "32190fea",
+      "replacement_word": "5281248a"
+    },
+    {
+      "offset": "0x012ae870",
+      "expected_word": "32190fe2",
+      "replacement_word": "52812482"
+    },
+    {
+      "offset": "0x012aea18",
+      "expected_word": "32190fe2",
+      "replacement_word": "52812482"
+    },
+    {
+      "offset": "0x012aeb50",
+      "expected_word": "32190fe2",
+      "replacement_word": "52812482"
+    },
+    {
+      "offset": "0x012aec7c",
+      "expected_word": "32190fe2",
+      "replacement_word": "52812482"
+    },
+    {
+      "offset": "0x012aeda8",
+      "expected_word": "32190fe2",
+      "replacement_word": "52812482"
+    },
+    {
+      "offset": "0x012aeec8",
+      "expected_word": "32190fe2",
+      "replacement_word": "52812482"
+    },
+    {
+      "offset": "0x012aefe8",
+      "expected_word": "32190fe2",
+      "replacement_word": "52812482"
+    }
+  ]
+}
