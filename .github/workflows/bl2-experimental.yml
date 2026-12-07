@@ -46,9 +46,8 @@ jobs:
             exit 1
           fi
           umask 077
-          mkdir -p "$HOME/.android"
-          printf '%s' "$BL2_KEYSTORE_B64" | base64 --decode > "$HOME/.android/debug.keystore"
-          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey
+          printf '%s' "$BL2_KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/bl2-signing.jks"
+          keytool -list -keystore "$RUNNER_TEMP/bl2-signing.jks" -storepass android -alias androiddebugkey
       - name: Install Android SDK command-line tools
         uses: android-actions/setup-android@v3
         with:
@@ -112,16 +111,26 @@ jobs:
         working-directory: android/app
         run: |
           bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.1-alpha -PnxVersionCode="$((1000000 + GITHUB_RUN_NUMBER))" '-PnxLabel=Peanuts BL2 Experimental' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage"
-      - name: Verify APK signature against the permanent key
+      - name: Sign final APK with permanent BL2 key and verify certificate
         run: |
           set -euo pipefail
           mapfile -t apks < <(find android/app/out -maxdepth 1 -name '*.apk' -type f)
           test "${#apks[@]}" -eq 1
-          expected=$(keytool -exportcert -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | sha256sum | cut -d' ' -f1)
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "${apks[0]}" > "$RUNNER_TEMP/bl2-cert.txt"
+          signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          ks="$RUNNER_TEMP/bl2-signing.jks"
+          signed="$RUNNER_TEMP/bl2-final.apk"
+          "$signer" sign --ks "$ks" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out "$signed" "${apks[0]}"
+          expected=$(keytool -exportcert -keystore "$ks" -storepass android -alias androiddebugkey | sha256sum | cut -d' ' -f1)
+          "$signer" verify --verbose --print-certs "$signed" > "$RUNNER_TEMP/bl2-cert.txt"
           cat "$RUNNER_TEMP/bl2-cert.txt"
           actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/bl2-cert.txt")
+          test "$(grep -c '^Signer #[0-9]* certificate SHA-256 digest:' "$RUNNER_TEMP/bl2-cert.txt")" -eq 1
           test "$expected" = "$actual"
+          mv "$signed" "${apks[0]}"
+          rm -f "$signed.idsig"
+      - name: Remove private signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/bl2-signing.jks"
       - uses: actions/upload-artifact@v4
         with:
           name: Peanuts-BL2-experimental-${{ github.run_id }}
