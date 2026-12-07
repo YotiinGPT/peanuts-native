@@ -33,7 +33,7 @@ jobs:
           profile = Path("dm/games/010096F00FF22000")
           archive = profile / "split.zip"
           if not archive.is_file():
-              raise SystemExit("Upload the verified split.zip to dm/games/010096F00FF22000/ on bl2-native before building 0.1.13")
+              raise SystemExit("Upload the verified split.zip to dm/games/010096F00FF22000/ on bl2-native before building 0.1.14")
           hashes = {
               "shader_map.tsv": "4dd298cf91abfb47d618f5b0ffee1e6e02cc014f1c5fd87414b39183fa9fa048",
               "shader_pairs.tsv": "ffbd05fbb0e6cfe939c19493e723b454f20b474b0feea9bf324aa6848b036c23",
@@ -298,9 +298,13 @@ jobs:
           assert '"pt-BR"' in locale and '"en"' in locale and "a.recreate()" in locale
           assert "VaultLocale.choose(a)" in (src / "LibrarySettings.java").read_text()
           assert 'r("App language", "language")' in (src / "SettingsSections.java").read_text()
-          assert json.loads((base / "peanuts_games.json").read_text())["app_version"] == "0.1.13-alpha"
+          assert json.loads((base / "peanuts_games.json").read_text())["app_version"] == "0.1.14-alpha"
           print(f"Validated {len(words)} Brazilian Portuguese UI translations and language selector.")
           PY
+      - name: Test FPS Mobile layout geometry
+        run: |
+          javac -d "$RUNNER_TEMP/vault-hud-test" android/app/src/main/java/dev/nxnative/android/VaultFpsLayout.java android/app/src/test/java/dev/nxnative/android/VaultFpsLayoutCheck.java
+          java -cp "$RUNNER_TEMP/vault-hud-test" dev.nxnative.android.VaultFpsLayoutCheck
       - name: Test Android swipe camera and existing touch and controller input
         run: |
           cc -std=gnu11 -O2 -I dm/host dm/host/tests/t_android_input.c -lm -o "$RUNNER_TEMP/vault-input-test"
@@ -317,7 +321,7 @@ jobs:
           set -euo pipefail
           log="$RUNNER_TEMP/bl2-gradle.log"
           for attempt in 1 2 3; do
-            if bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.13-alpha -PnxVersionCode="$((1000000 + GITHUB_RUN_NUMBER))" '-PnxLabel=Vault Native' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage" 2>&1 | tee "$log"; then
+            if bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.14-alpha -PnxVersionCode="$((1000000 + GITHUB_RUN_NUMBER))" '-PnxLabel=Vault Native' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage" 2>&1 | tee "$log"; then
               exit 0
             fi
             if ! grep -Eqi 'status code 429|HTTP[^[:alnum:]]*429|Too Many Requests' "$log" || [ "$attempt" -eq 3 ]; then
@@ -377,8 +381,8 @@ jobs:
             echo "Expected one APK, found ${#apks[@]}"
             exit 1
           fi
-          tag="bl2-v0.1.13-alpha-build.${GITHUB_RUN_NUMBER}"
-          asset="Vault-Native-v0.1.13-alpha.apk"
+          tag="bl2-v0.1.14-alpha-build.${GITHUB_RUN_NUMBER}"
+          asset="Vault-Native-v0.1.14-alpha.apk"
           cp "${apks[0]}" "$asset"
           sha256sum "$asset" > "$asset.sha256"
           if gh release view "$tag" >/dev/null 2>&1; then
@@ -386,8 +390,8 @@ jobs:
           else
             gh release create "$tag" "$asset" "$asset.sha256" \
               --target "$GITHUB_SHA" --prerelease --latest=false \
-              --title "Vault Native v0.1.13 Alpha" \
-              --notes "Vault Native blue menu theme, user-supplied yellow/orange Vault icon, subtle static Vault backdrop, corrected in-game build label and temporarily disabled Companion. Same Android package and permanent signing key; FPS and graphics runtime unchanged. Improves swipe camera with up to 1200 percent gain and dead-zone compensation; adds optional Borderlands action icons with original button hints, and a reversible direct guest touchscreen test. Direct menu touch support and aim feel require device testing. Original touch stick mode remains available. Includes a Brazilian Portuguese interface (default) and English selection under App > Look > App language. This release ships only Borderlands 2 (1.0.2); About lists the supported update and two recognized DLC packages. The upstream source profiles are retained for future development. Includes the native on-device importer, UE3/DLC shader discovery fixes and a one-time invalidation of stale BL2 shader discovery outputs. The NUP and rewritten modules are retained. BL2 discovery now uses at most two workers, single-file batches, and exact shader byte deduplication to reduce memory use. Includes verified reference tables from the on-device full scan: 57,486 shader keys and 8,856 pairs. Ports the upstream nxnative VertexA/VertexB merge fix for Borderlands' constant layout; tests both layouts and regenerates the shader-chain versions. Android 30 FPS startup and all 57,486 shaders validated on POCO F7 with v0.1.5. Adds experimental 30/40/60 FPS choices using the supplied 60 FPS IPS32 patch with exact-build and expected-byte checks. Corrects the expected original word at the exact IPS target (main+0x12af12c); the preceding word caused the 0.1.7 launch rejection. Higher rates and gameplay timing require testing. No game files or keys included. Build #$GITHUB_RUN_NUMBER. Source and build: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+              --title "Vault Native v0.1.14 Alpha" \
+              --notes "Vault Native blue menu theme, user-supplied yellow/orange Vault icon, subtle static Vault backdrop, corrected in-game build label and temporarily disabled Companion. Same Android package and permanent signing key; FPS and graphics runtime unchanged. Adds a two-thumb FPS Mobile preset with a large fire button, nearby ADS/reload/jump/crouch, compact D-pad, open aiming area, cyan translucent action icons and independent per-button layout editing. Separate Classic positions are retained. The preset requires swipe camera and a landscape screen. Geometry tests check bounds and default hit areas at six screen shapes and three scales; real-world ergonomics require device testing. Improves swipe camera with up to 1200 percent gain and dead-zone compensation; adds optional Borderlands action icons with original button hints, and a reversible direct guest touchscreen test. Direct menu touch support and aim feel require device testing. Original touch stick mode remains available. Includes a Brazilian Portuguese interface (default) and English selection under App > Look > App language. This release ships only Borderlands 2 (1.0.2); About lists the supported update and two recognized DLC packages. The upstream source profiles are retained for future development. Includes the native on-device importer, UE3/DLC shader discovery fixes and a one-time invalidation of stale BL2 shader discovery outputs. The NUP and rewritten modules are retained. BL2 discovery now uses at most two workers, single-file batches, and exact shader byte deduplication to reduce memory use. Includes verified reference tables from the on-device full scan: 57,486 shader keys and 8,856 pairs. Ports the upstream nxnative VertexA/VertexB merge fix for Borderlands' constant layout; tests both layouts and regenerates the shader-chain versions. Android 30 FPS startup and all 57,486 shaders validated on POCO F7 with v0.1.5. Adds experimental 30/40/60 FPS choices using the supplied 60 FPS IPS32 patch with exact-build and expected-byte checks. Corrects the expected original word at the exact IPS target (main+0x12af12c); the preceding word caused the 0.1.7 launch rejection. Higher rates and gameplay timing require testing. No game files or keys included. Build #$GITHUB_RUN_NUMBER. Source and build: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           fi
       - name: Explain release publication failure
         if: failure()
