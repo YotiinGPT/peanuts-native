@@ -54,6 +54,7 @@ public final class PUi {
         GradientDrawable g = new GradientDrawable();
         g.setColor(fill);
         g.setCornerRadius(radiusPx);
+        VaultStyle.panel(g, fill, radiusPx);
         if (strokePx > 0) g.setStroke(strokePx, stroke);
         return g;
     }
@@ -525,6 +526,7 @@ public final class PUi {
         g.setShape(GradientDrawable.OVAL);
         g.setColor(0xFF1E5B3A);
         v.setBackground(g);
+        VaultStyle.badge(c, v);
         v.setScaleType(ImageView.ScaleType.FIT_CENTER);
         v.setLayoutParams(new LinearLayout.LayoutParams(dp(c, sizeDp), dp(c, sizeDp)));
         v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
