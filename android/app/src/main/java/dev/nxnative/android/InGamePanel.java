@@ -559,9 +559,9 @@ public final class InGamePanel {
     /** The newest backup of the running save, as "Today 14:02" (null: none) */
     private static String lastBackup(Activity a) {
         try {
-            File dir = SaveUi.target(a, game(a));
             long newest = 0;
-            for (SaveStore.Backup b : SaveStore.list(dir)) newest = Math.max(newest, b.dir.lastModified());
+            for (File dir : SaveUi.backupFolders(a, game(a)))
+                for (SaveStore.Backup b : SaveStore.list(dir)) newest = Math.max(newest, b.dir.lastModified());
             if (newest == 0) return null;
             Calendar now = Calendar.getInstance(), then = Calendar.getInstance();
             then.setTimeInMillis(newest);

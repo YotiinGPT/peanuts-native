@@ -1,0 +1,7 @@
+# Dedicated Vault save backup location — 0.1.18.4
+
+For Vault Native BL2 title ID 010096F00FF22000, the public destination is Android's Download/Vault Native/Save Backups/Borderlands 2. Created on launcher resume if All files access is already granted and the destination is writable. Without shared access, an app-owned directory of the same relative name is used; launcher manual backup retains the system ZIP-export picker and verified app copy. App-local copies may disappear on uninstall; public/exported copies remain subject to Android storage access.
+
+The same destination policy covers existing manual launcher and running-game backup actions, safety copies before restore/delete/user-copy, and the existing pre-build backup path where its original eligibility permits it. No new timed backup or autosave mechanism. The game save path, device save, NUP, and achievement journal stay unchanged. Existing backups in legacy shared and app-private directories are still listed (shared only with access); no migration or deletion. SaveStore still checks manifests and files and refuses overlapping source/destination. No automatic progress or game item grants introduced.
+
+Path-policy JVM tests are included in CI. Device validation: open launcher, verify folder exists; make one backup from Saves; confirm manifest/main/device as applicable and existing restore list; repeat without All files access via ZIP picker. Do not restore over a real save merely to test the path.

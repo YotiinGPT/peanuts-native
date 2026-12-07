@@ -59,11 +59,47 @@ final class SaveUi {
 
     static String stamp() { return new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(new Date()); }
 
-    /** The shared backups folder: &lt;Switch2 root&gt;/save-backups/&lt;id&gt; (Prefs.backupsDir) */
-    static File backups(Game g) { return Prefs.backupsDir(new File(g.gameDir), g.titleId); }
+    private static boolean vault() { return dev.peanuts.ui.VaultStyle.active(); }
+    private static File downloads() { return Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS); }
 
-    /** The app's own backups folder (SaveZip.appBackups) */
-    static File appBackups(Context c, Game g) { return SaveZip.appBackups(AppStorage.root(c), g.titleId); }
+    /** Vault BL2 has a fixed public destination, independent of ROM/NUP placement. */
+    static File backups(Game g) { return sharedBackups(new File(g.gameDir), g.titleId); }
+    static File sharedBackups(File game, String id) {
+        return VaultSavePaths.shared(downloads(), Prefs.backupsDir(game, id), vault(), id);
+    }
+
+    /** App-owned fallback, still distinct from the live save. */
+    static File appBackups(Context c, Game g) { return localBackups(c, g.titleId); }
+    static File localBackups(Context c, String id) {
+        File root = AppStorage.root(c);
+        return VaultSavePaths.local(root, SaveZip.appBackups(root, id), vault(), id);
+    }
+
+    /** Same target for the launcher, in-game menu, restore safety copies and build safety copies. */
+    static File target(Context c, File game, String id) {
+        File shared = sharedBackups(game,id);
+        return SaveZip.export(shared, AppStorage.root(c), Environment.isExternalStorageManager() && SaveZip.writable(shared))
+                ? localBackups(c,id) : shared;
+    }
+
+    /** Create the public directory once storage access is available; otherwise create the local fallback.
+     * No save reading or copying here. Existing backup folders are never moved. */
+    static void ensureVaultFolder(Context c) {
+        if (!vault()) return;
+        File publicDir = VaultSavePaths.dedicated(downloads());
+        File localDir = VaultSavePaths.dedicated(AppStorage.root(c));
+        File to = Environment.isExternalStorageManager() && SaveZip.writable(publicDir) ? publicDir : localDir;
+        try {
+            if (!to.isDirectory() && !to.mkdirs() && !to.isDirectory())
+                android.util.Log.w("VaultSave", "Cannot create backup folder: " + to);
+        } catch (SecurityException e) { android.util.Log.w("VaultSave", "Backup folder not accessible", e); }
+    }
+
+    static List<File> backupFolders(Context c, Game g) {
+        return VaultSavePaths.readable(backups(g), appBackups(c,g),
+                Prefs.backupsDir(new File(g.gameDir),g.titleId),
+                SaveZip.appBackups(AppStorage.root(c),g.titleId), Environment.isExternalStorageManager());
+    }
 
     /** Whether Back up saves exports a zip (SaveZip.export: no shared folder the app may write, or it is inside app storage) */
     static boolean exports(Context c, Game g) {
@@ -72,7 +108,7 @@ final class SaveUi {
     }
 
     /** Where backups go and where a restore's automatic backup goes: the shared folder, or the app's own when the backup is exported */
-    static File target(Context c, Game g) { return exports(c, g) ? appBackups(c, g) : backups(g); }
+    static File target(Context c, Game g) { return target(c,new File(g.gameDir),g.titleId); }
 
     /** The Manage sheet's line under Back up saves */
     static String backupLine(Context c, Game g) { return exports(c, g) ? "As a .zip, to a place you pick" : "To " + backups(g); }
@@ -215,8 +251,7 @@ final class SaveUi {
     static void restoreList(MainActivity a, Game g) {
         if (!ready(a, g, "restore")) return;
         List<SaveStore.Backup> l = new ArrayList<>();
-        if (Environment.isExternalStorageManager()) l.addAll(SaveStore.list(backups(g)));
-        if (!SaveStore.same(appBackups(a, g), backups(g))) l.addAll(SaveStore.list(appBackups(a, g)));
+        for (File folder : backupFolders(a,g)) l.addAll(SaveStore.list(folder));
         l.sort(UserSaves.order(a, g));   // PEANUTS: the picked user's backups first, each part newest first (upstream: newest first)
         String[] labels = new String[l.size() + 1];
         for (int i = 0; i < l.size(); i++) {

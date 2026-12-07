@@ -596,8 +596,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     private void beforeNewBuild(File save, File game, String id, String saveId, File packDir) throws IOException {
         if (testSave != null || "recovering".equals(saveHow)) return;
         if (!dev.peanuts.settings.ModsSection.codeModsOn(this, id, game, packDir)) return;   // games with code mods only (owner 2026-11-26)
-        File shared = Prefs.backupsDir(game, saveId), appRoot = AppStorage.root(this);
-        File backups = SaveZip.export(shared, appRoot, android.os.Environment.isExternalStorageManager() && SaveZip.writable(shared)) ? SaveZip.appBackups(appRoot, saveId) : shared;
+        File backups = SaveUi.target(this, game, saveId);
         String start = BuildConfig.VERSION_NAME + " " + BuildConfig.NX_COMMIT + "\t" + packDir.getAbsolutePath() + "\t" + save.getAbsolutePath();
         String note;
         try {
