@@ -3,6 +3,10 @@ name: Vault Native experimental APK
 on:
   push:
     branches: [bl2-native, bl2-builtin-ptbr]
+    paths-ignore:
+      - "docs/vault-release-notes/**"
+      - ".github/workflows/vault-release-notes.yml"
+      - ".github/workflows/bl2-experimental.yml"
   workflow_dispatch:
 
 permissions:
@@ -434,6 +438,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: Vault-Native-${{ github.run_id }}
@@ -453,38 +460,14 @@ jobs:
           asset="Vault-Native-v0.1.18.5-alpha.apk"
           cp "${apks[0]}" "$asset"
           sha256sum "$asset" > "$asset.sha256"
-          cat > "$RUNNER_TEMP/vault-release-notes.md" <<EOF
-          ## English — What's new
-
-          - In-app backup manager: browse, copy, move after verification, delete with confirmation, import as a separate backup and export selected copies as ZIP. Android's document picker is used only for external files.
-          - Dedicated BL2 backup directory in Download/Vault Native/Save Backups/Borderlands 2, with app-local fallback and ZIP export when shared storage is unavailable. Existing backups stay readable; no migration or deletion. Existing verified copy/restore mechanics retained.
-          - Renamed the local multiplayer tile to Vault Hunters CoOp. No networking protocol changes.
-          - New default launcher cover using official Borderlands 2 artwork when available at build time. Existing personal covers, frontend pictures and the original-cover option remain intact.
-
-          Adds opt-in Graphics > Visual enhancement > Enhanced texture filtering: selective 2x anisotropy on compatible block-compressed sRGB color views. No higher-resolution assets or additional rendering passes. Actual performance and image quality need device A/B tests. Keeps the native Skip Intro hotfix and embedded Rev4. Fixes optional Graphics > Startup > Skip intro videos: the previous command-line flag was received but did not skip the videos on device. Uses a verified-build guarded native early return from GameThreadInitiateStartupSequence. Experimental, off by default for new installs; existing preference retained. No video assets shipped. FastTravelAnywhere is documented but not enabled pending UE3 object-property patch validation. Brazilian Portuguese localization (Rev4), revised and integrated into Vault Native for the base game and Commander Lilith, is bundled in the APK and enabled by default. Game options selects Portuguese or original English; no external ZIP or manual import. Existing translation-only mods are ignored at launch. Same package and signing key; original NUP, saves and shaders unchanged. Original translation credits are preserved in the bundled resource.
-
-          ### Testing
-          Testing device: POCO F7 — Snapdragon 8s Gen 4, Adreno 825, 12 GB RAM, ARM64, Android/HyperOS, Vulkan. BL2 GOTY 1.0.2. This is the project's test device; validation of this specific build remains pending unless otherwise reported.
-
-          ## Português — Novidades
-
-          - Tile Achievements/Conquistas na página do jogo, progresso local de 75 conquistas, arte original Steam quando disponível no build. Prévia manual no topo central com ícone, slide/fade e respeito à configuração de animações. Idioma segue o aplicativo. Detecção real e áudio ainda pendentes; botão de teste preservado.
-          - Aba de multiplayer local renomeada para Vault Hunters CoOp, sem mudanças no protocolo.
-          - Nova capa padrão do launcher com arte oficial de Borderlands 2, quando disponível na compilação. Capas pessoais e a opção de restaurar a original são preservadas.
-          - Filtragem anisotrópica seletiva 2x, opcional, em Graphics > Visual enhancement, sem aumentar a resolução das texturas nem adicionar etapas de renderização.
-          - Correção experimental do Skip Intro por patch nativo ARM64, desativado por padrão em novas instalações.
-          - Localização em português brasileiro (Rev4), revisada e integrada ao Vault Native para o jogo base e Commander Lilith, incluída no APK e ativada por padrão.
-          - Seletor português/inglês em Game options, sem ZIP externo. Créditos originais preservados.
-          - FastTravel e demais mods avançados ficam para atualizações futuras.
-          - Mesmo pacote e assinatura; NUP, saves e shaders originais preservados.
-
-          ### Testes
-          Dispositivo de testes: POCO F7 — Snapdragon 8s Gen 4, Adreno 825, 12 GB de RAM, ARM64, Android/HyperOS, Vulkan. BL2 GOTY 1.0.2. Este é o dispositivo de testes do projeto; a validação desta compilação específica permanece pendente salvo resultado informado. A comparação visual e de desempenho ainda é necessária.
-
-          Build #$GITHUB_RUN_NUMBER — https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
-          EOF
+          version="0.1.18.5"
+          notes="docs/vault-release-notes/$version.md"
+          test -s "$notes"
+          cp "$notes" "$RUNNER_TEMP/vault-release-notes.md"
+          printf '\nBuild #%s — https://github.com/%s/actions/runs/%s\n' "$GITHUB_RUN_NUMBER" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> "$RUNNER_TEMP/vault-release-notes.md"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "$asset" "$asset.sha256" --clobber
+            gh release edit "$tag" --notes-file "$RUNNER_TEMP/vault-release-notes.md" --title "Vault Native v0.1.18.5 Alpha"
           else
             gh release create "$tag" "$asset" "$asset.sha256" \
               --target "$GITHUB_SHA" --prerelease --latest=false \
