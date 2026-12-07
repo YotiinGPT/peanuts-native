@@ -145,7 +145,7 @@ void nxin_touch_default_layout(nxin_touch *t) {
 }
 static void release(nxin_touch *t, int ctl);
 int nxin_touch_set_layout(nxin_touch *t, const nxhost_touch_control *c, int n, int *kept) {
-    int r = 0; for (int i = 0; i < t->np; i++) r |= t->p[i].ctl >= 0 ? 1 : t->p[i].ctl == -1 ? 2 : 0, release(t, t->p[i].ctl);
+    int r = 0; for (int i = 0; i < t->np; i++) r |= (t->p[i].ctl >= 0 || t->p[i].ctl == -3) ? 1 : t->p[i].ctl == -1 ? 2 : 0, release(t, t->p[i].ctl);
     t->np = 0;
     if (!c || n <= 0) nxin_touch_default_layout(t);
     else {
@@ -195,6 +195,7 @@ static void drive(nxin_touch *t, nxin_pointer *p) {   // a pointer on a control:
     }
 }
 static void release(nxin_touch *t, int ctl) {
+    if (ctl == -3) { t->sx[1] = t->sy[1] = 0; return; }
     if (ctl < 0) return;
     t->pressed[ctl] = 0;
     if (t->c[ctl].kind == NXT_STICK) t->sx[t->c[ctl].stick] = t->sy[t->c[ctl].stick] = 0;
@@ -202,14 +203,45 @@ static void release(nxin_touch *t, int ctl) {
 static int in_game(const nxin_touch *t, float x, float y) { return x >= t->gx && y >= t->gy && x < t->gx + t->gw && y < t->gy + t->gh; }
 int nxin_touch_event(nxin_touch *t, int action, int id, float x, float y) {
     int k = -1; for (int i = 0; i < t->np; i++) if (t->p[i].id == id) k = i;
+    if (action == AM_LOOK_MODE) {
+        float gain = isfinite(x) && x > 0 ? fminf(x, 3.0f) : 0;
+        if (gain == t->look_gain) return 0;
+        int r = nxin_touch_event(t, AM_CANCEL, 0, 0, 0);
+        t->look_gain = gain;
+        return r;
+    }
+    if (action == AM_LOOK_IDLE) {
+        for (int i = 0; i < t->np; i++) if (t->p[i].ctl == -3) {
+            t->sx[1] = t->sy[1] = 0; return 1;
+        }
+        return 0;
+    }
+    if (action == AM_LOOK_RATE) {
+        if (k < 0 || t->p[k].ctl != -3 || !t->enabled) return 0;
+        // x/y are relative travel per 16.67 ms, in screen-height units, y down.
+        float sx = isfinite(x) ? x * 18.0f * t->look_gain : 0;
+        float sy = isfinite(y) ? -y * 18.0f * t->look_gain : 0;
+        float m = hypotf(sx, sy);
+        if (m > 1) { sx /= m; sy /= m; }
+        t->sx[1] = sx; t->sy[1] = sy;
+        return 1;
+    }
     if (action == AM_CANCEL) {   // the whole gesture is gone
-        int r = 0; for (int i = 0; i < t->np; i++) r |= t->p[i].ctl >= 0 ? 1 : t->p[i].ctl == -1 ? 2 : 0, release(t, t->p[i].ctl);
+        int r = 0; for (int i = 0; i < t->np; i++) r |= (t->p[i].ctl >= 0 || t->p[i].ctl == -3) ? 1 : t->p[i].ctl == -1 ? 2 : 0, release(t, t->p[i].ctl);
         t->np = 0; return r;
     }
     if (action == AM_DOWN || action == AM_POINTER_DOWN) {
         if (k >= 0 || t->np >= 16) return 0;
         nxin_pointer *p = &t->p[t->np++]; p->id = id; p->x = x; p->y = y; p->slot = -1;
         p->ctl = t->enabled ? hit(t, x, y) : -1;
+        // Buttons and movement stick win hit testing. A swipe owns the camera
+        // only from a free point in the right half of the picture or the old R stick.
+        if (t->enabled && t->look_gain > 0 &&
+            ((p->ctl >= 0 && t->c[p->ctl].kind == NXT_STICK && t->c[p->ctl].stick == 1) ||
+             (p->ctl < 0 && in_game(t, x, y) && x >= t->gx + t->gw * 0.5f))) {
+            for (int i = 0; i < t->np - 1; i++) if (t->p[i].ctl == -3) { p->ctl = -2; return 0; }
+            p->ctl = -3; t->sx[1] = t->sy[1] = 0; return 1;
+        }
         if (p->ctl >= 0) { for (int i = 0; i < t->np - 1; i++) if (t->p[i].ctl == p->ctl) { p->ctl = -2; return 0; } drive(t, p); return 1; }   // a control has one pointer
         if (!in_game(t, x, y)) { p->ctl = -2; return 0; }
         p->ctl = -1;
@@ -219,7 +251,7 @@ int nxin_touch_event(nxin_touch *t, int action, int id, float x, float y) {
     }
     if (k < 0) return 0;
     nxin_pointer *p = &t->p[k]; p->x = x; p->y = y;
-    int r = p->ctl >= 0 ? 1 : p->ctl == -1 ? 2 : 0;
+    int r = (p->ctl >= 0 || p->ctl == -3) ? 1 : p->ctl == -1 ? 2 : 0;
     if (action == AM_MOVE) { if (p->ctl >= 0) drive(t, p); return r; }
     if (action == AM_UP || action == AM_POINTER_UP) { release(t, p->ctl); t->p[k] = t->p[--t->np]; return r; }
     return 0;
