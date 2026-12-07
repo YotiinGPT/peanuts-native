@@ -1,0 +1,13 @@
+name: Vault Native experimental APK
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  select-vault-branch:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Explain branch selection
+        run: |
+          echo "::error::Select bl2-builtin-ptbr in Run workflow. The default branch is not a Vault Native build target."
+          exit 1
