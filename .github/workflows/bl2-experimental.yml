@@ -38,7 +38,7 @@ jobs:
           profile = Path("dm/games/010096F00FF22000")
           archive = profile / "split.zip"
           if not archive.is_file():
-              raise SystemExit("Upload the verified split.zip to dm/games/010096F00FF22000/ on bl2-native before building 0.1.4")
+              raise SystemExit("Upload the verified split.zip to dm/games/010096F00FF22000/ on bl2-native before building 0.1.5")
           hashes = {
               "shader_map.tsv": "4dd298cf91abfb47d618f5b0ffee1e6e02cc014f1c5fd87414b39183fa9fa048",
               "shader_pairs.tsv": "ffbd05fbb0e6cfe939c19493e723b454f20b474b0feea9bf324aa6848b036c23",
@@ -177,6 +177,61 @@ jobs:
               assert again.have[0][1]["key"][3] is again.have[8][1]["key"][3]
           print("BL2 low-memory regression checks passed")
           PY
+      - name: Test BL2 VertexA and VertexB layouts
+        run: |
+          python - <<'PY'
+          import ast, struct, sys
+          from pathlib import Path
+          tree = ast.parse(Path("dm/gfx/tools/dmsh_build.py").read_text())
+          f = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "vertex_ab")
+          ns = dict(struct=struct, sys=sys)
+          exec(compile(ast.Module(body=[f], type_ignores=[]), "<vertex_ab>", "exec"), ns)
+          merge = ns["vertex_ab"]
+          def fixture(a_len, b_sph, b_len, c1o, before, after):
+              a_sph = 0x30
+              b_end = b_sph + b_len
+              code = bytearray(b_end + len(after))
+              code[:4] = bytes.fromhex("78563412")
+              struct.pack_into("<I", code, a_sph, 1)
+              struct.pack_into("<I", code, b_sph, 1 | (1 << 10))
+              struct.pack_into("<Q", code, a_sph + 0x58, (0xe30 << 52) | 0xf)
+              code[c1o:c1o+len(before)] = before
+              code[b_end:] = after
+              ctl = bytearray(0x760)
+              struct.pack_into("<I", ctl, 0x700, c1o)
+              struct.pack_into("<6I", ctl, 0x748, a_sph, a_len, 0, b_sph, b_len, 0)
+              return bytes(code), bytes(ctl)
+          # Match the reported BL2 offsets; synthetic code and constant data only.
+          constants = bytes([0x5a]) * (0xa30 - 0x8c0)
+          code, ctl = fixture(0x890, 0xa30, 0xe90, 0x8c0, constants, b"")
+          merged, c1 = merge("bl2-synthetic", code, ctl)
+          assert c1 == constants and len(merged) == 0x30 + 0x890 + 0xe90 - 0x50
+          assert (struct.unpack_from("<I", merged, 0x30)[0] >> 10) & 15 == 1
+          assert struct.unpack_from("<Q", merged, 0x88)[0] >> 52 == 0xe24
+          code, ctl = fixture(0x90, 0xf0, 0x90, 0xc0, b"", b"old constants")
+          assert merge("legacy", code, ctl)[1] == b"old constants"
+          assert merge("single", code, bytes(0x760)) is None
+          bad = bytearray(ctl)
+          struct.pack_into("<I", bad, 0x700, 0)
+          try:
+              merge("invalid", code, bad)
+          except SystemExit:
+              pass
+          else:
+              raise AssertionError("accepted invalid control layout")
+          code, ctl = fixture(0x890, 0xa30, 0xe90, 0x8c0, constants, b"unexpected")
+          try:
+              merge("two-constant-blocks", code, ctl)
+          except SystemExit:
+              pass
+          else:
+              raise AssertionError("accepted unsupported second constant block")
+          print("BL2 VertexA/VertexB regression tests passed")
+          PY
+      - name: Regenerate shader-chain headers for corrected translator
+        run: |
+          python dm/gfx/tools/dmsh_chain.py --header
+          python dm/gfx/tools/vk_android_build.py --header
       - name: Build real on-device pack engine
         run: zsh peanuts/scripts/ondevice-stage.sh "$RUNNER_TEMP/bl2-stage"
       - name: Compile independent experimental APK
@@ -185,7 +240,7 @@ jobs:
           set -euo pipefail
           log="$RUNNER_TEMP/bl2-gradle.log"
           for attempt in 1 2 3; do
-            if bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.4-alpha -PnxVersionCode="$((1000000 + GITHUB_RUN_NUMBER))" '-PnxLabel=Peanuts BL2 Experimental' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage" 2>&1 | tee "$log"; then
+            if bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.5-alpha -PnxVersionCode="$((1000000 + GITHUB_RUN_NUMBER))" '-PnxLabel=Peanuts BL2 Experimental' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage" 2>&1 | tee "$log"; then
               exit 0
             fi
             if ! grep -Eqi 'status code 429|HTTP[^[:alnum:]]*429|Too Many Requests' "$log" || [ "$attempt" -eq 3 ]; then
@@ -245,8 +300,8 @@ jobs:
             echo "Expected one APK, found ${#apks[@]}"
             exit 1
           fi
-          tag="bl2-v0.1.4-alpha-build.${GITHUB_RUN_NUMBER}"
-          asset="Peanuts-BL2-v0.1.4-alpha-build-${GITHUB_RUN_NUMBER}.apk"
+          tag="bl2-v0.1.5-alpha-build.${GITHUB_RUN_NUMBER}"
+          asset="Peanuts-BL2-v0.1.5-alpha-build-${GITHUB_RUN_NUMBER}.apk"
           cp "${apks[0]}" "$asset"
           sha256sum "$asset" > "$asset.sha256"
           if gh release view "$tag" >/dev/null 2>&1; then
@@ -254,6 +309,6 @@ jobs:
           else
             gh release create "$tag" "$asset" "$asset.sha256" \
               --target "$GITHUB_SHA" --prerelease --latest=false \
-              --title "Peanuts BL2 v0.1.4 Alpha — build $GITHUB_RUN_NUMBER" \
-              --notes "Experimental full Peanuts library plus Borderlands 2 (1.0.2). Includes the native on-device importer, UE3/DLC shader discovery fixes and a one-time invalidation of stale BL2 shader discovery outputs. The NUP and rewritten modules are retained. BL2 discovery now uses at most two workers, single-file batches, and exact shader byte deduplication to reduce memory use. Includes verified reference tables from the on-device full scan: 57,486 shader keys and 8,856 pairs. Android shader translation and gameplay are not yet validated. No game files or keys included. Source and build: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+              --title "Peanuts BL2 v0.1.5 Alpha — build $GITHUB_RUN_NUMBER" \
+              --notes "Experimental full Peanuts library plus Borderlands 2 (1.0.2). Includes the native on-device importer, UE3/DLC shader discovery fixes and a one-time invalidation of stale BL2 shader discovery outputs. The NUP and rewritten modules are retained. BL2 discovery now uses at most two workers, single-file batches, and exact shader byte deduplication to reduce memory use. Includes verified reference tables from the on-device full scan: 57,486 shader keys and 8,856 pairs. Ports the upstream nxnative VertexA/VertexB merge fix for Borderlands' constant layout; tests both layouts and regenerates the shader-chain versions. Full Android translation and gameplay are not yet validated. No game files or keys included. Source and build: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           fi
