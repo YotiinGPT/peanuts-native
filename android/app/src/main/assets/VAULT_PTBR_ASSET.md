@@ -1,1 +1,1 @@
-Place the authorized vault_ptbr_rev4.dat resource here. CI verifies the exact SHA-256 and APK inclusion. Do not rename the resource. This is a build input, not a user-installed mod.\n
+Place the integrated vault_ptbr_rev4.dat resource here. CI verifies the exact SHA-256 and APK inclusion. Do not rename the resource. This is a build input, not a user-installed mod.\n

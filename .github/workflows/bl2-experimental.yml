@@ -26,7 +26,7 @@ jobs:
           python-version: '3.14'
       - name: Require exact built-in Rev4 resource before building
         run: |
-          test -f android/app/src/main/assets/vault_ptbr_rev4.dat || { echo "::error::Missing authorized Rev4 resource; add vault_ptbr_rev4.dat to android/app/src/main/assets/ before compiling."; exit 1; }
+          test -f android/app/src/main/assets/vault_ptbr_rev4.dat || { echo "::error::Missing bundled Rev4 resource; add vault_ptbr_rev4.dat to android/app/src/main/assets/ before compiling."; exit 1; }
           echo "e3d811dea6f656bc930e8d7cc0e8bc55099d8f7c91ed362d1c61b6d80fb042ac  android/app/src/main/assets/vault_ptbr_rev4.dat" | sha256sum -c -
       - name: Validate and unpack BL2 reference tables
         run: |
@@ -416,13 +416,35 @@ jobs:
           asset="Vault-Native-v0.1.18-alpha.apk"
           cp "${apks[0]}" "$asset"
           sha256sum "$asset" > "$asset.sha256"
+          cat > "$RUNNER_TEMP/vault-release-notes.md" <<EOF
+          ## English — What's new
+
+          Adds opt-in Graphics > Visual enhancement > Enhanced texture filtering: selective 2x anisotropy on compatible block-compressed sRGB color views. No higher-resolution assets or additional rendering passes. Actual performance and image quality need device A/B tests. Keeps the native Skip Intro hotfix and embedded Rev4. Fixes optional Graphics > Startup > Skip intro videos: the previous command-line flag was received but did not skip the videos on device. Uses a verified-build guarded native early return from GameThreadInitiateStartupSequence. Experimental, off by default for new installs; existing preference retained. No video assets shipped. FastTravelAnywhere is documented but not enabled pending UE3 object-property patch validation. Brazilian Portuguese localization (Rev4), revised and integrated into Vault Native for the base game and Commander Lilith, is bundled in the APK and enabled by default. Game options selects Portuguese or original English; no external ZIP or manual import. Existing translation-only mods are ignored at launch. Same package and signing key; original NUP, saves and shaders unchanged. Original translation credits are preserved in the bundled resource.
+
+          ### Testing
+          Testing device: POCO F7 — Snapdragon 8s Gen 4, Adreno 825, 12 GB RAM, ARM64, Android/HyperOS, Vulkan. BL2 GOTY 1.0.2. This is the project's test device; validation of this specific build remains pending unless otherwise reported.
+
+          ## Português — Novidades
+
+          - Filtragem anisotrópica seletiva 2x, opcional, em Graphics > Visual enhancement, sem aumentar a resolução das texturas nem adicionar etapas de renderização.
+          - Correção experimental do Skip Intro por patch nativo ARM64, desativado por padrão em novas instalações.
+          - Localização em português brasileiro (Rev4), revisada e integrada ao Vault Native para o jogo base e Commander Lilith, incluída no APK e ativada por padrão.
+          - Seletor português/inglês em Game options, sem ZIP externo. Créditos originais preservados.
+          - FastTravel e demais mods avançados ficam para atualizações futuras.
+          - Mesmo pacote e assinatura; NUP, saves e shaders originais preservados.
+
+          ### Testes
+          Dispositivo de testes: POCO F7 — Snapdragon 8s Gen 4, Adreno 825, 12 GB de RAM, ARM64, Android/HyperOS, Vulkan. BL2 GOTY 1.0.2. Este é o dispositivo de testes do projeto; a validação desta compilação específica permanece pendente salvo resultado informado. A comparação visual e de desempenho ainda é necessária.
+
+          Build #$GITHUB_RUN_NUMBER — https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
+          EOF
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "$asset" "$asset.sha256" --clobber
           else
             gh release create "$tag" "$asset" "$asset.sha256" \
               --target "$GITHUB_SHA" --prerelease --latest=false \
               --title "Vault Native v0.1.18 Alpha" \
-              --notes "Adds opt-in Graphics > Visual enhancement > Enhanced texture filtering: selective 2x anisotropy on compatible block-compressed sRGB color views. No higher-resolution assets or additional rendering passes. Actual performance and image quality need device A/B tests. Keeps the native Skip Intro hotfix and embedded Rev4. Fixes optional Graphics > Startup > Skip intro videos: the previous command-line flag was received but did not skip the videos on device. Uses a verified-build guarded native early return from GameThreadInitiateStartupSequence. Experimental, off by default for new installs; existing preference retained. No video assets shipped. FastTravelAnywhere is documented but not enabled pending UE3 object-property patch validation. Authorized Rev4 PT-BR is bundled inside the APK, default enabled, including base and Commander Lilith. Game options selects Portuguese or original English; no external ZIP or manual import. Existing translation-only mods are ignored at launch. Same package and signing key; original NUP, saves and shaders unchanged. Device validation pending. Build #$GITHUB_RUN_NUMBER. Source and build: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+              --notes-file "$RUNNER_TEMP/vault-release-notes.md"
           fi
       - name: Explain release publication failure
         if: failure()

@@ -7,7 +7,7 @@ import java.security.*;
 import java.util.*;
 import java.util.zip.GZIPInputStream;
 
-/** Exact, authorized Rev4 resource, stored inside the APK. No ZIP import or external storage. */
+/** Exact, integrated Rev4 localization resource, stored inside the APK. No ZIP import or external storage. */
 public final class VaultBuiltinPack {
     private VaultBuiltinPack() {}
     public static final String ASSET = "vault_ptbr_rev4.dat";

@@ -1,0 +1,47 @@
+name: Refresh Vault Native release descriptions
+on:
+  push:
+    branches: [bl2-builtin-ptbr]
+    paths:
+      - '.github/workflows/vault-release-notes.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  notes:
+    if: github.ref == 'refs/heads/bl2-builtin-ptbr'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Update descriptions only, preserving tags and APK assets
+        env:
+          GH_TOKEN: ${{ secrets.VAULT_RELEASE_TOKEN || github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import json, subprocess, tempfile, pathlib
+          old = "Authorized Rev4 PT-BR is bundled inside the APK, default enabled, including base and Commander Lilith."
+          new = "Brazilian Portuguese localization (Rev4), revised and integrated into Vault Native for the base game and Commander Lilith, is bundled in the APK and enabled by default."
+          pt = "Localização em português brasileiro (Rev4), revisada e integrada ao Vault Native para o jogo base e Commander Lilith, incluída no APK e ativada por padrão."
+          target_en = "Testing device: POCO F7 — Snapdragon 8s Gen 4, Adreno 825, 12 GB RAM, ARM64, Android/HyperOS, Vulkan. BL2 GOTY 1.0.2. This is the project's test device; validation of this specific build remains pending unless otherwise reported."
+          target_pt = "Dispositivo de testes: POCO F7 — Snapdragon 8s Gen 4, Adreno 825, 12 GB de RAM, ARM64, Android/HyperOS, Vulkan. BL2 GOTY 1.0.2. Este é o dispositivo de testes do projeto; a validação desta compilação específica permanece pendente salvo resultado informado."
+          tags = {
+              "bl2-v0.1.16.3-alpha-build.33": "Localização integrada ao APK, seletor de idioma, sem importação manual. Traduções externas antigas são ignoradas durante a execução.",
+              "bl2-v0.1.17-alpha-build.34": "Opção experimental Skip intro videos, inicialmente por argumento de inicialização. O teste posterior mostrou que esse método não pulava os vídeos.",
+              "bl2-v0.1.17.1-alpha-build.35": "Correção experimental do Skip Intro por patch ARM64 com verificação de Build ID e bytes originais.",
+              "bl2-v0.1.18-alpha-build.36": "Filtragem anisotrópica seletiva 2x opcional, sem aumento de resolução nem etapas extras de renderização. Testes comparativos de desempenho e qualidade ainda necessários."
+          }
+          for tag, changes in tags.items():
+              body = json.loads(subprocess.check_output(["gh","release","view",tag,"--json","body"], text=True))["body"]
+              if old not in body:
+                  print(f"{tag}: no matching wording; unchanged")
+                  continue
+              body = "## English — What's new\n\n" + body.replace(old,new) + "\n\nOriginal translation credits are preserved.\n\n### Testing\n" + target_en
+              body += "\n\n## Português — Novidades\n\n" + changes + "\n\n" + pt + " Créditos originais preservados. Mesmo pacote e assinatura; NUP e saves originais preservados.\n\n### Testes\n" + target_pt + "\n"
+              with tempfile.TemporaryDirectory() as d:
+                  path = pathlib.Path(d) / "notes.md"
+                  path.write_text(body,encoding="utf-8")
+                  subprocess.run(["gh","release","edit",tag,"--notes-file",str(path)],check=True)
+              result = json.loads(subprocess.check_output(["gh","release","view",tag,"--json","body"],text=True))["body"]
+              assert old not in result and new in result and "## Português" in result
+              print(f"{tag}: release notes verified")
+          PY
