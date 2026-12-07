@@ -252,7 +252,7 @@ int nxin_touch_event(nxin_touch *t, int action, int id, float x, float y) {
     if (k < 0) return 0;
     nxin_pointer *p = &t->p[k]; p->x = x; p->y = y;
     int r = (p->ctl >= 0 || p->ctl == -3) ? 1 : p->ctl == -1 ? 2 : 0;
-    if (action == AM_MOVE) { if (p->ctl >= 0) drive(t, p); return r; }
+    if (action == AM_MOVE) { if (p->ctl == -3) return 0; if (p->ctl >= 0) drive(t, p); return r; }
     if (action == AM_UP || action == AM_POINTER_UP) { release(t, p->ctl); t->p[k] = t->p[--t->np]; return r; }
     return 0;
 }
