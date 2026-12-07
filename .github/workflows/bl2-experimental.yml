@@ -3,9 +3,6 @@ name: Vault Native experimental APK
 on:
   push:
     branches: [bl2-native, bl2-builtin-ptbr]
-    paths-ignore:
-      - "docs/vault-release-notes/**"
-      - ".github/workflows/vault-release-notes.yml"
   workflow_dispatch:
 
 permissions:
