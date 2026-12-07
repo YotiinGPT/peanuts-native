@@ -65,12 +65,40 @@ jobs:
           fi
           echo "BL2_GAMES=$games" >> "$GITHUB_ENV"
           sh peanuts/scripts/check-profiles.sh 010096F00FF22000
+      - name: Test UE3 chunk padding without game data
+        run: |
+          python - <<'PY'
+          import ast, struct, zlib
+          from pathlib import Path
+          source = ast.parse(Path("dm/gfx/tools/shader_split.py").read_text())
+          f = next(x for x in source.body if isinstance(x, ast.FunctionDef) and x.name == "ue3_body")
+          def red(msg): raise ValueError(msg)
+          def span(d, at, n, where):
+              if not 0 <= at <= len(d) - n: red(where)
+              return d[at:at+n]
+          def oodle(d, n): raise AssertionError("unexpected decoder")
+          tag = bytes.fromhex("c1832a9e")
+          ns = dict(struct=struct, zlib=zlib, red=red, span=span, oodle=oodle, UE3_TAG=tag)
+          exec(compile(ast.Module(body=[f], type_ignores=[]), "<ue3_body>", "exec"), ns)
+          body = b"shader test"
+          chunk = tag + struct.pack("<IIIII", 131072, len(body), len(body), len(body), len(body)) + body
+          head = tag + struct.pack("<HH", 884, 46)
+          assert ns["ue3_body"](head + chunk + bytes(32), "test") == head + body
+          assert ns["ue3_body"](head + chunk, "test") == head + body
+          try:
+              ns["ue3_body"](head + chunk + b"bad footer", "test")
+          except ValueError:
+              pass
+          else:
+              raise AssertionError("accepted nonzero trailing data")
+          print("UE3 padding regression checks passed")
+          PY
       - name: Build real on-device pack engine
         run: zsh peanuts/scripts/ondevice-stage.sh "$RUNNER_TEMP/bl2-stage"
       - name: Compile independent experimental APK
         working-directory: android/app
         run: |
-          bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 '-PnxLabel=Peanuts BL2 Experimental' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage"
+          bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.1-alpha '-PnxLabel=Peanuts BL2 Experimental' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage"
       - uses: actions/upload-artifact@v4
         with:
           name: Peanuts-BL2-experimental-${{ github.run_id }}
