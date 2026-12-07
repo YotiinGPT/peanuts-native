@@ -631,3 +631,6 @@ Camera sensitivity	Sensibilidade da câmera
 Drag the free right half to aim. Buttons and movement still work.	Deslize na área livre à direita para mirar. Os botões e o movimento continuam funcionando.
 Borderlands action icons	Ícones de ações do Borderlands
 Screen-touch test: tap the screen icon at the top to switch between direct game touch and the HUD. Game menu support is not guaranteed.	Teste de toque: toque no ícone de tela no topo para alternar entre toque direto e HUD. A compatibilidade dos menus não é garantida.
+FPS Mobile layout	Layout FPS Mobile
+Two-thumb layout with independent button editing. Turn off to return to Classic.	Layout para dois polegares com edição individual de botões. Desative para voltar ao clássico.
+Drag the free right half to aim. FPS Mobile uses Classic geometry if swipe camera is off or the screen is narrow.	Deslize na área livre à direita para mirar. O FPS Mobile usa o layout clássico se a mira por deslize estiver desligada ou a tela for estreita.
