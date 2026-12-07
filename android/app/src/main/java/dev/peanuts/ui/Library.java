@@ -615,7 +615,7 @@ public final class Library {
             }
             GamePictures.sync(a, t, list);   // the frontend's covers and banners (Settings › Library › Frontend pictures), after the game's own are kept
             if (!catalogFetched) {
-                List<CompanionPort.Item> c = CompanionPort.fetch();
+                List<CompanionPort.Item> c = VaultStyle.active() ? java.util.Collections.emptyList() : CompanionPort.fetch();
                 UI.post(() -> {
                     catalog = c; catalogFetched = true;
                     if (current != this) return;
