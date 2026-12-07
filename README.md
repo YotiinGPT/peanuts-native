@@ -1,6 +1,6 @@
-# Peanuts BL2 Native
+# Vault Native
 
-**An independent, experimental Android compatibility project focused on Borderlands 2: Game of the Year Edition.**
+**An independent, experimental Android compatibility project focused on the Borderlands franchise, starting with Borderlands 2: Game of the Year Edition.**
 
 [Latest builds](https://github.com/YotiinGPT/peanuts-native/releases) · [Development branch](https://github.com/YotiinGPT/peanuts-native/tree/bl2-native) · [Build status](https://github.com/YotiinGPT/peanuts-native/actions)
 
