@@ -8,51 +8,16 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-  actions: read
 jobs:
   notes:
     if: github.ref == 'refs/heads/bl2-builtin-ptbr'
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - version: '0.1.18.2'
-            build: 39
-            run: 47892713606
-          - version: '0.1.18.3'
-            build: 40
-            run: 47896360386
-          - version: '0.1.18.4'
-            build: 41
-            run: 47898846188
-          - version: '0.1.18.5'
-            build: 42
-            run: 47899382484
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Confirm build and publication succeeded
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RUN_ID: ${{ matrix.run }}
-        run: gh run watch "$RUN_ID" --exit-status --interval 20
-      - name: Correct only release description, preserving tags and APK
+      - name: Correct existing release descriptions only
         env:
           GH_TOKEN: ${{ secrets.VAULT_RELEASE_TOKEN || github.token }}
           GH_REPO: ${{ github.repository }}
-          VERSION: ${{ matrix.version }}
-          BUILD: ${{ matrix.build }}
-          RUN_ID: ${{ matrix.run }}
-        run: |
-          set -euo pipefail
-          tag="bl2-v$VERSION-alpha-build.$BUILD"
-          gh release view "$tag" --json tagName >/dev/null
-          cp "docs/vault-release-notes/$VERSION.md" "$RUNNER_TEMP/notes.md"
-          printf '\nBuild #%s — https://github.com/%s/actions/runs/%s\n' "$BUILD" "$GITHUB_REPOSITORY" "$RUN_ID" >> "$RUNNER_TEMP/notes.md"
-          gh release edit "$tag" --notes-file "$RUNNER_TEMP/notes.md"
-          gh release view "$tag" --json body --jq .body > "$RUNNER_TEMP/actual.md"
-          python3 -c 'from pathlib import Path; import os; p=Path(os.environ["RUNNER_TEMP"]); assert (p/"notes.md").read_text().strip()==(p/"actual.md").read_text().strip()'
+        run: bash peanuts/scripts/vault-refresh-release-notes.sh

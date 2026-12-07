@@ -45,6 +45,17 @@ public final class VaultAchievementList {
         if(total!=snapshot.size())throw new IllegalArgumentException("unknown achievement");
         return new VaultAchievementList(total,groups);
     }
+    /** Search displayed text only: hidden achievements cannot be inferred from queries. */
+    static boolean matches(Row row,String query,int status,String group) {
+        if(status==1&&!row.unlocked||status==2&&row.unlocked)return false;
+        if(group!=null&&!group.equals(row.group))return false;
+        String q=normalize(query==null?"":query.trim());
+        return q.isEmpty()||normalize(row.title+" "+row.goal).contains(q);
+    }
+    private static String normalize(String s) {
+        return java.text.Normalizer.normalize(s,java.text.Normalizer.Form.NFD)
+            .replaceAll("\\p{M}+","").toLowerCase(Locale.ROOT);
+    }
     public static VaultAchievementList load(java.nio.file.Path path,boolean pt,boolean reveal) throws java.io.IOException {
         return from(new VaultProgress(path).snapshot(),pt,reveal);
     }

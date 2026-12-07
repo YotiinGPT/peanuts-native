@@ -152,7 +152,7 @@ public final class UpdatePage extends Activity {
         root.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
         View back = PUi.back(this, v -> finish());
         if (notesOnly) back.setFocusedByDefault(true);   // else a controller starts on the first text and the page has scrolled to it
-        LinearLayout header = PUi.header(this, back, notesOnly ? "Changelog" : "Update", notesOnly ? "Peanuts Native " + BuildConfig.VERSION_NAME : null, null);
+        LinearLayout header = PUi.header(this, back, notesOnly ? "Changelog" : "Update", notesOnly ? (VaultStyle.active() ? "Vault Native " : "Peanuts Native ") + BuildConfig.VERSION_NAME : null, null);
         TextView whats = PUi.section(this, "What's new");
         notes = PUi.card(this);
         int p = PUi.dp(this, 10);
@@ -459,6 +459,21 @@ public final class UpdatePage extends Activity {
     /** The running version's, from this device or, the first time, from the releases */
     private void changelog() {
         notes.removeAllViews();
+        if(VaultStyle.active()){
+            try(java.io.InputStream in=getAssets().open("vault_release_notes.md")){
+                java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+                byte[] buffer=new byte[4096];int n;
+                while((n=in.read(buffer))!=-1){if(out.size()+n>65536)throw new java.io.IOException("notes too large");out.write(buffer,0,n);}
+                String md=out.toString("UTF-8");
+                String marker="## Português — Novidades";
+                int pt=md.indexOf(marker),end=md.indexOf("### Testing / Testes");
+                if(pt>=0&&end>pt){
+                    String localized=VaultLocale.portuguese(this)?md.substring(pt,end):md.substring(0,pt);
+                    notes(localized+"\n"+md.substring(end),BuildConfig.VERSION_NAME);return;
+                }
+                notes(md,BuildConfig.VERSION_NAME);return;
+            }catch(java.io.IOException ignored){ /* older APK: normal online fallback */ }
+        }
         ProgressBar wait = Strip.card(this);
         wait.setIndeterminate(true);
         notes.addView(wait, PUi.fill());

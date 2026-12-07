@@ -256,7 +256,7 @@ final class SaveUi {
         run(a,g,tr(a,"Reading backups…","Lendo backups…"),()->{
             List<SaveStore.Backup> all=new ArrayList<>();
             for(File root:backupFolders(a,g))all.addAll(SaveStore.list(root));
-            all.sort(UserSaves.order(a,g));return all;
+            all.sort(java.util.Comparator.<SaveStore.Backup,Boolean>comparing(b->!VaultBackupMeta.favorite(a,b.dir)).thenComparing(UserSaves.order(a,g)));return all;
         },(r,err)->{
             if(err!=null){a.error(err);return;}
             @SuppressWarnings("unchecked") List<SaveStore.Backup> all=(List<SaveStore.Backup>)r;
@@ -266,7 +266,8 @@ final class SaveUi {
                 SaveStore.Backup b=all.get(i);
                 String where=SaveStore.same(b.dir.getParentFile(),backups(g))?tr(a,"Downloads","Downloads"):
                     SaveStore.same(b.dir.getParentFile(),appBackups(a,g))?tr(a,"App storage","Armazenamento do app"):tr(a,"Legacy folder","Pasta antiga");
-                labels[i+1]=SaveStore.when(b.name)+" • "+SaveStore.size(b.bytes)+"\n"+UserSaves.label(a,g,b)+where;
+                String alias=VaultBackupMeta.alias(a,b.dir);
+                labels[i+1]=(VaultBackupMeta.favorite(a,b.dir)?"★  ":"")+(alias.isEmpty()?"":alias+" • ")+SaveStore.when(b.name)+" • "+SaveStore.size(b.bytes)+"\n"+UserSaves.label(a,g,b)+where;
             }
             new PadFocus.Builder(a).setTitle(tr(a,"Manage backups","Gerenciar backups")).setItems(labels,(dialog,index)->{
                 if(index==0)libraryImportPick(a,g);else backupActions(a,g,all.get(index-1));
@@ -281,6 +282,31 @@ final class SaveUi {
     private static void backupActions(MainActivity a,Game g,SaveStore.Backup b){
         List<String> labels=new ArrayList<>();
         List<Runnable> actions=new ArrayList<>();
+        labels.add(tr(a,"Edit backup label","Editar nome do backup"));actions.add(()->{
+            android.widget.EditText field=new android.widget.EditText(a);
+            field.setSingleLine(true);field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(80)});
+            field.setText(VaultBackupMeta.alias(a,b.dir));
+            new PadFocus.Builder(a).setTitle(tr(a,"Backup display name","Nome de exibição do backup"))
+                .setView(field).setNegativeButton(tr(a,"Cancel","Cancelar"),null)
+                .setPositiveButton(tr(a,"Save","Salvar"),(x,y)->{
+                    VaultBackupMeta.alias(a,b.dir,field.getText().toString());manageBackups(a,g);
+                }).show();
+        });
+        boolean starred=VaultBackupMeta.favorite(a,b.dir);
+        labels.add(starred?tr(a,"Remove favorite","Remover favorito"):tr(a,"Add favorite","Favoritar"));actions.add(()->{
+            VaultBackupMeta.favorite(a,b.dir,!starred);manageBackups(a,g);
+        });
+        labels.add(tr(a,"Verify integrity","Verificar integridade"));actions.add(()->{
+            if(!ready(a,g,"verify backup"))return;
+            run(a,g,tr(a,"Checking backup…","Verificando backup…"),()->{
+                checkBackup(a,g,b.dir);return VaultBackupLibrary.verified(b.dir);
+            },(r,e)->{
+                if(e!=null)a.error(e);
+                else new PadFocus.Builder(a).setTitle(tr(a,"Backup verified","Backup verificado"))
+                    .setMessage(tr(a,"All files match their recorded SHA-256 hashes.","Todos os arquivos correspondem aos hashes SHA-256 registrados.")+"\n"+b.dir)
+                    .setPositiveButton(tr(a,"OK","OK"),(x,y)->manageBackups(a,g)).show();
+            });
+        });
         labels.add(tr(a,"Restore this backup","Restaurar este backup"));actions.add(()->confirm(a,g,b.dir,SaveStore.when(b.name),null));
         labels.add(tr(a,"Export ZIP…","Exportar ZIP…"));actions.add(()->{
             pendingFor=g;pendingBackup=b.dir;
@@ -304,7 +330,7 @@ final class SaveUi {
             .setPositiveButton(tr(a,"Delete","Excluir"),(x,y)->{
                 if(!ready(a,g,"delete backup"))return;
                 run(a,g,tr(a,"Deleting backup…","Excluindo backup…"),()->{
-                    checkBackup(a,g,b.dir);VaultBackupLibrary.remove(b.dir);return null;
+                    checkBackup(a,g,b.dir);VaultBackupLibrary.remove(b.dir);VaultBackupMeta.clear(a,b.dir);return null;
                 },(r,e)->{if(e!=null)a.error(e);else manageBackups(a,g);});
             }).show());
         new PadFocus.Builder(a).setTitle(SaveStore.when(b.name)+" • "+SaveStore.size(b.bytes))
@@ -320,6 +346,7 @@ final class SaveUi {
                 if(live!=null&&SaveStore.refuseSource(dest,live)!=null)throw new IOException("Destination overlaps live save");
                 File out=VaultBackupLibrary.copy(b.dir,dest,b.name);
                 if(move){try{VaultBackupLibrary.remove(b.dir);}catch(IOException e){throw new IOException("Verified copy retained at "+out+"; "+e.getMessage(),e);}}
+                VaultBackupMeta.transfer(a,b.dir,out,move);
                 return out;
             },(r,e)->{if(e!=null)a.error(e);else{
                 Toast.makeText(a,tr(a,"Verified backup saved","Backup verificado salvo"),Toast.LENGTH_SHORT).show();manageBackups(a,g);

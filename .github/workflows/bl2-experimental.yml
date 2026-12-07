@@ -41,7 +41,7 @@ jobs:
           profile = Path("dm/games/010096F00FF22000")
           archive = profile / "split.zip"
           if not archive.is_file():
-              raise SystemExit("Upload the verified split.zip to dm/games/010096F00FF22000/ on bl2-native before building 0.1.18.5")
+              raise SystemExit("Upload the verified split.zip to dm/games/010096F00FF22000/ on bl2-native before building 0.1.18.6")
           hashes = {
               "shader_map.tsv": "4dd298cf91abfb47d618f5b0ffee1e6e02cc014f1c5fd87414b39183fa9fa048",
               "shader_pairs.tsv": "ffbd05fbb0e6cfe939c19493e723b454f20b474b0feea9bf324aa6848b036c23",
@@ -303,6 +303,9 @@ jobs:
           mkdir -p "$d"
           javac -encoding UTF-8 -d "$d" android/app/src/main/java/dev/nxnative/android/VaultSavePaths.java android/app/src/test/java/dev/nxnative/android/VaultSavePathsCheck.java
           java -cp "$d" dev.nxnative.android.VaultSavePathsCheck
+      - name: Embed exact bilingual release notes
+        run: |
+          cp docs/vault-release-notes/0.1.18.6.md android/app/src/main/assets/vault_release_notes.md
       - name: Test Vault achievement catalog and read-only progress
         run: |
           d="$RUNNER_TEMP/vault-achievements"
@@ -310,6 +313,8 @@ jobs:
           javac -encoding UTF-8 -d "$d" android/app/src/main/java/dev/peanuts/achievements/VaultCatalog.java android/app/src/main/java/dev/peanuts/achievements/VaultProgress.java android/app/src/main/java/dev/peanuts/achievements/VaultAchievementList.java android/app/src/jvmtest/java/dev/peanuts/achievements/VaultProgressTest.java android/app/src/jvmtest/java/dev/peanuts/achievements/VaultAchievementListTest.java
           java -cp "$d" dev.peanuts.achievements.VaultProgressTest
           java -cp "$d" dev.peanuts.achievements.VaultAchievementListTest
+          javac -encoding UTF-8 -cp "$d" -d "$d" android/app/src/jvmtest/java/dev/peanuts/achievements/VaultAchievementFilterCheck.java
+          java -cp "$d" dev.peanuts.achievements.VaultAchievementFilterCheck
       - name: Verify Vault branding source and visual-only change
         run: |
           python - <<'PY'
@@ -343,7 +348,7 @@ jobs:
           assert '"pt-BR"' in locale and '"en"' in locale and "a.recreate()" in locale
           assert "VaultLocale.choose(a)" in (src / "LibrarySettings.java").read_text()
           assert 'r("App language", "language")' in (src / "SettingsSections.java").read_text()
-          assert json.loads((base / "peanuts_games.json").read_text())["app_version"] == "0.1.18.5-alpha"
+          assert json.loads((base / "peanuts_games.json").read_text())["app_version"] == "0.1.18.6-alpha"
           print(f"Validated {len(words)} Brazilian Portuguese UI translations and language selector.")
           PY
       - name: Test selective texture filtering eligibility
@@ -382,7 +387,7 @@ jobs:
           set -euo pipefail
           log="$RUNNER_TEMP/bl2-gradle.log"
           for attempt in 1 2 3; do
-            if bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.18.5-alpha -PnxVersionCode="$((1000000 + GITHUB_RUN_NUMBER))" '-PnxLabel=Vault Native' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage" 2>&1 | tee "$log"; then
+            if bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.18.6-alpha -PnxVersionCode="$((1000000 + GITHUB_RUN_NUMBER))" '-PnxLabel=Vault Native' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage" 2>&1 | tee "$log"; then
               exit 0
             fi
             if ! grep -Eqi 'status code 429|HTTP[^[:alnum:]]*429|Too Many Requests' "$log" || [ "$attempt" -eq 3 ]; then
@@ -456,24 +461,29 @@ jobs:
             echo "Expected one APK, found ${#apks[@]}"
             exit 1
           fi
-          tag="bl2-v0.1.18.5-alpha-build.${GITHUB_RUN_NUMBER}"
-          asset="Vault-Native-v0.1.18.5-alpha.apk"
+          tag="bl2-v0.1.18.6-alpha-build.${GITHUB_RUN_NUMBER}"
+          asset="Vault-Native-v0.1.18.6-alpha.apk"
           cp "${apks[0]}" "$asset"
           sha256sum "$asset" > "$asset.sha256"
-          version="0.1.18.5"
+          version="0.1.18.6"
           notes="docs/vault-release-notes/$version.md"
           test -s "$notes"
           cp "$notes" "$RUNNER_TEMP/vault-release-notes.md"
           printf '\nBuild #%s — https://github.com/%s/actions/runs/%s\n' "$GITHUB_RUN_NUMBER" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> "$RUNNER_TEMP/vault-release-notes.md"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "$asset" "$asset.sha256" --clobber
-            gh release edit "$tag" --notes-file "$RUNNER_TEMP/vault-release-notes.md" --title "Vault Native v0.1.18.5 Alpha"
+            gh release edit "$tag" --notes-file "$RUNNER_TEMP/vault-release-notes.md" --title "Vault Native v0.1.18.6 Alpha"
           else
             gh release create "$tag" "$asset" "$asset.sha256" \
               --target "$GITHUB_SHA" --prerelease --latest=false \
-              --title "Vault Native v0.1.18.5 Alpha" \
+              --title "Vault Native v0.1.18.6 Alpha" \
               --notes-file "$RUNNER_TEMP/vault-release-notes.md"
           fi
+      - name: Repair older published notes without changing assets
+        env:
+          GH_TOKEN: ${{ secrets.VAULT_RELEASE_TOKEN || github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: bash peanuts/scripts/vault-refresh-release-notes.sh
       - name: Explain release publication failure
         if: failure()
         run: |
