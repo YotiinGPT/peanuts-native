@@ -36,6 +36,19 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.114'
+      - name: Restore permanent BL2 development signing key
+        env:
+          BL2_KEYSTORE_B64: ${{ secrets.BL2_KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "$BL2_KEYSTORE_B64" ]; then
+            echo "::error::Set repository Actions secret BL2_KEYSTORE_B64 before building an installable update."
+            exit 1
+          fi
+          umask 077
+          mkdir -p "$HOME/.android"
+          printf '%s' "$BL2_KEYSTORE_B64" | base64 --decode > "$HOME/.android/debug.keystore"
+          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey
       - name: Install Android SDK command-line tools
         uses: android-actions/setup-android@v3
         with:
@@ -98,7 +111,17 @@ jobs:
       - name: Compile independent experimental APK
         working-directory: android/app
         run: |
-          bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.1-alpha '-PnxLabel=Peanuts BL2 Experimental' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage"
+          bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.1-alpha -PnxVersionCode="$((1000000 + GITHUB_RUN_NUMBER))" '-PnxLabel=Peanuts BL2 Experimental' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage"
+      - name: Verify APK signature against the permanent key
+        run: |
+          set -euo pipefail
+          mapfile -t apks < <(find android/app/out -maxdepth 1 -name '*.apk' -type f)
+          test "${#apks[@]}" -eq 1
+          expected=$(keytool -exportcert -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | sha256sum | cut -d' ' -f1)
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "${apks[0]}" > "$RUNNER_TEMP/bl2-cert.txt"
+          cat "$RUNNER_TEMP/bl2-cert.txt"
+          actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/bl2-cert.txt")
+          test "$expected" = "$actual"
       - uses: actions/upload-artifact@v4
         with:
           name: Peanuts-BL2-experimental-${{ github.run_id }}
