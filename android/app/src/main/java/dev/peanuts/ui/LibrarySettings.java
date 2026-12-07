@@ -176,6 +176,15 @@ public final class LibrarySettings {
             refreshRows();
             return true;
         });
+        if (VaultStyle.active()) {
+            companionsRow.view.setOnClickListener(null);
+            companionsRow.view.setOnLongClickListener(null);
+            companionsRow.view.setClickable(false);
+            companionsRow.view.setLongClickable(false);
+            companionsRow.view.setFocusable(false);
+            companionsRow.view.setEnabled(false);
+            companionsRow.view.setAlpha(0.55f);
+        }
         // The in-game panel's Mods tab for every game (dev.peanuts.mods.ModsTab; SettingsSections puts the row under App › In-game panel)
         PUi.Setting modsTab = new PUi.Setting(a, "", "Mods tab", null).value("Cheats and mods in the quick menu")
                 .toggle(a, PeanutsPrefs.modsTabAll(a), (b, on) -> { Feel.toggled(b, on); PeanutsPrefs.modsTabAll(a, on); });
