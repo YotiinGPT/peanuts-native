@@ -5,3 +5,7 @@ Game options → Game language → Import translation ZIP. Pick Vault_Native_BL2
 ## v0.1.16.2 — automatic local application
 
 On first start, reuse an installed corrected translation or verify the exact Rev4 ZIP by SHA-256 in the game home, game parent, public Downloads or app Downloads, then install and enable its base and DLC overlays. No network and no bundled translation data. If the ZIP is missing or inaccessible, auto installation remains pending; old localization-only diagnostic mods are disabled. Explicit English persists. Game options has an automatic retry choice. Android storage access is required for public Downloads. No NUP or save modifications.
+
+## v0.1.16.3 — built-in localization
+
+Authorized by the user for inclusion. The exact Rev4 data is compiled as android/app/src/main/assets/vault_ptbr_rev4.dat (SHA-256 e3d811dea6f656bc930e8d7cc0e8bc55099d8f7c91ed362d1c61b6d80fb042ac). Contains 183 localization files and eight credit/revision files. The APK expands its internal resource into app-private read-only-in-game overlays, with per-file hashes and bounded extraction. Portuguese is default; English disables the internal overlays. Old localization-only mods are retained but ignored. No Download scan, ZIP import or NUP rebuild. Preserve credits. CI refuses to publish without exact resource and verifies APK contents. Device test pending.

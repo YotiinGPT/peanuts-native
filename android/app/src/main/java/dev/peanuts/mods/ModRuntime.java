@@ -71,6 +71,9 @@ public final class ModRuntime {
      */
     static List<ModStore.Mod> forStart(File gameHome, String titleId, File packDir) {
         List<ModStore.Mod> mods = mods(gameHome, titleId);
+        // Old external translation-only packs are retained on disk, but cannot override the built-in language.
+        if (dev.peanuts.ui.VaultStyle.active() && VaultTranslation.TITLE.equalsIgnoreCase(titleId))
+            mods.removeIf(VaultTranslation::legacy);
         return ModStore.contributing(mods, ModStore.playsVariant(titleId, ModStore.enabledCodeMods(mods), packDir));
     }
 

@@ -1074,18 +1074,6 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             } catch (java.io.FileNotFoundException e) {   // an APK built without fontTools: the host's [YELLOW] line says so
             } catch (IOException e) { unknownNotes.add("[nxlaunch] the button-icon font is not placed (" + e.getMessage() + "): button icons in game text draw as '?'"); }
             File modHome = dev.peanuts.build.NspDirect.gameHome(game);   // PEANUTS: mods beside direct/, .nup, or inside folder dump
-            if (dev.peanuts.settings.ModsSection.vaultLanguage(id) && modHome != null) {
-                try {
-                    File langRoot = dev.peanuts.mods.ModRuntime.modsRoot(modHome);
-                    String result = dev.peanuts.mods.VaultTranslation.autoApply(langRoot, id, modHome,
-                        game.getParentFile(), android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS),
-                        getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS));
-                    Prefs.gameLang(this, id, "en-US");
-                    quietNotes.add("[vault-localization] " + result);
-                } catch (IOException | RuntimeException e) {
-                    quietNotes.add("[vault-localization] automatic install could not finish: " + e);
-                }
-            }
             String gpuNote = settingsEnv(id, pack, env);   // PEANUTS: pass the pack build for FPSLocker selection
             cheatsMerged = false;   // PEANUTS: decided anew at each start (this screen's object may start a game again)
             cheatMods = dev.peanuts.mods.ModRuntime.cheatsDirs(modHome, id, packDir);   // PEANUTS: for cheatsEnv (ModCheats)
@@ -1146,6 +1134,10 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             if (!testApp() && user.removeIf(kv -> kv.startsWith("DM_TEST_CRASH="))) unknownNotes.add("[nxlaunch] DM_TEST_CRASH not taken: the test app only");
             dev.peanuts.local.LocalStart.complete(this, env, user);   // PEANUTS: a Local start's mods value from what it runs, its Wi-Fi lock and room beacon (LocalStart)
             env.addAll(user);
+            if (VaultBuiltinLanguage.applies(id)) {
+                // Native language and bundled localization are controlled by Game options, not external mod ZIPs.
+                quietNotes.add("[vault-localization] " + VaultBuiltinLanguage.apply(this, env));
+            }
             dev.peanuts.build.ShaderCapture.environment(this, env);   // PEANUTS: isolated silent capture, after user overrides
             for (String k : Readiness.unknownSwitches(user, KNOWN_SWITCHES)) unknownNotes.add(Readiness.unknownLine(k, switchFrom(k, files, id), KNOWN_SWITCHES));
             boolean stretch = false;
