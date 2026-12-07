@@ -391,6 +391,19 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
      */
     private static boolean skipShown;
     private FrameLayout rootView;
+    private VaultAchievementPreview achievementPreview;
+
+    // Manual diagnostic only: never writes a save, progress journal or achievement event.
+    void previewAchievement() {
+        if (!resumedNow || isFinishing() || isDestroyed() || rootView == null ||
+                !dev.peanuts.ui.VaultStyle.active() || !"010096F00FF22000".equalsIgnoreCase(getIntent().getStringExtra("title_id")) ||
+                dev.peanuts.build.ShaderCapture.active(this) || prewarmCover != null) return;
+        if (achievementPreview == null) achievementPreview = new VaultAchievementPreview(this, rootView);
+        achievementPreview.show();
+    }
+    private void clearAchievementPreview() {
+        if (achievementPreview != null) achievementPreview.dismiss();
+    }
     private final Runnable skipRun = this::skipTick;
     private void skipTick() {
         if (skipShown || rootView == null) return;
@@ -1358,6 +1371,8 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
      * The game itself is left as it is: onStop has suspended it
      */
     @Override protected void onDestroy() {
+        clearAchievementPreview();
+        achievementPreview = null;
         dev.peanuts.ui.GameControls.clear(controlsHost);   // PEANUTS: no game, no controls on the stats page (unless a newer screen of the game set its own)
         dev.peanuts.ctl.GameLink.unregister(this, peanutsCtl);   // PEANUTS
         peanutsCtl = null;
@@ -1863,6 +1878,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     }
     private boolean resumedNow;
     @Override protected void onPause() {
+        clearAchievementPreview();
         if (controls != null) controls.releaseTouches();
         runningDisplayMode.clear(this);   // PEANUTS: a background activity keeps no display request
         resumedNow = false;

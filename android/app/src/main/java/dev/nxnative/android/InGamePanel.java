@@ -106,6 +106,11 @@ public final class InGamePanel {
         backupRow = new GameMenu.Item("save-up", "Back up the save", false, () -> backup(a));
         rows.add(backupRow);
         rows.add(new GameMenu.Item("buttons", "Button mapping", true, () -> PadMapUi.forGame(a, game(a), () -> {})));   // applies at the next start, as its page says
+        if (dev.peanuts.ui.VaultStyle.active() && "010096F00FF22000".equalsIgnoreCase(id)
+                && a instanceof GameActivity && !dev.peanuts.build.ShaderCapture.active(a)) {
+            rows.add(new GameMenu.Item("quality", "Test achievement popup", false,
+                    () -> menu.close(() -> ((GameActivity) a).previewAchievement())));
+        }
         rows.add(new GameMenu.Item("log", "Share log", false, () -> menu.close(() -> shareLog(a, id, name))));
         GameMenu.Item stop = new GameMenu.Item("stop", "Stop the game", false, () -> {
             Native.note("stopped by the user");
@@ -795,6 +800,15 @@ public final class InGamePanel {
             if ("Quick menu".equals(it.title())) continue;
             if ("Back to the game".equals(it.title())) some.add(new GameMenu.Item(it.icon(), it.title(), false, () -> { if (host.get() != null) host.get().close(); }));
             else if ("Pause the game".equals(it.title())) some.add(new GameMenu.Item(it.icon(), it.title(), false, () -> { if (host.get() != null) host.get().close(); if (a instanceof GameActivity) ((GameActivity) a).pause(); }));
+            else if ("Test achievement popup".equals(it.title())) some.add(new GameMenu.Item(it.icon(), it.title(), false, () -> {
+                SidePanel p = host.get();
+                if (p != null) p.close();
+                if (a instanceof GameActivity) {
+                    GameActivity game = (GameActivity) a;
+                    FrameLayout root = game.rootView();
+                    if (root != null) root.postDelayed(game::previewAchievement, 250);
+                }
+            }));
             else some.add(it);
         }
         g.items(some, menuStop);
