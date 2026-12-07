@@ -55,7 +55,8 @@ final class TouchControls extends View {
         LookSample(float x, float y, long time) { this.x = x; this.y = y; this.time = time; }
     }
     private final android.util.SparseArray<LookSample> lookSamples = new android.util.SparseArray<>();
-    private final Runnable lookIdle = () -> { if (input && swipeLook) { Native.touch(LOOK_IDLE, 0, 0, 0); poll(); } };
+    private final Runnable lookIdle = this::idleLook;
+    private void idleLook() { if (input && swipeLook) { Native.touch(LOOK_IDLE, 0, 0, 0); poll(); } }
 
     // The layout in pixels, as the host has it
     private int n;
@@ -163,7 +164,7 @@ final class TouchControls extends View {
     private void apply() {
         if (input) Native.touchControlsEnable(active() && !editing);
         resetLookSamples();
-        if (input) Native.touch(LOOK_MODE, 0, swipeLook && active() && !editing ? lookGain : 0, 0);   // off: every touch in the picture is the game's touchscreen
+        if (input && dev.peanuts.ui.VaultStyle.active()) Native.touch(LOOK_MODE, 0, swipeLook && active() && !editing ? lookGain : 0, 0);   // off: every touch in the picture is the game's touchscreen
         Arrays.fill(pressed, 0); Arrays.fill(prev, 0); Arrays.fill(sticks, 0);
         invalidate();
     }
@@ -703,7 +704,8 @@ final class TouchControls extends View {
             gain.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
                 @Override public void onProgressChanged(SeekBar bar, int value, boolean user) {
                     lookGain = (value + 25) / 100f; caption.run();
-                    if (input && swipeLook && active()) Native.touch(LOOK_MODE, 0, lookGain, 0);
+                    if (input && swipeLook && active()) { resetLookSamples(); Native.touch(LOOK_MODE, 0, lookGain, 0); }
+                    if (user) prefs().edit().putFloat("look_gain", lookGain).apply();
                 }
                 @Override public void onStartTrackingTouch(SeekBar bar) {}
                 @Override public void onStopTrackingTouch(SeekBar bar) { prefs().edit().putFloat("look_gain", lookGain).commit(); }
