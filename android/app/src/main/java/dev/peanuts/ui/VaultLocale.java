@@ -40,6 +40,10 @@ public final class VaultLocale {
         return !"en".equals(lang);
     }
 
+    public static void refresh(Context c) {
+        if (VaultStyle.active()) selected = prefs(c).getString(KEY, "pt-BR");
+    }
+
     public static String label(Context c) {
         return portuguese(c) ? "Português (Brasil)" : "English";
     }
@@ -101,6 +105,10 @@ public final class VaultLocale {
             int at = s.indexOf(' '); return map.getOrDefault(s.substring(0, at), s.substring(0, at)) + s.substring(at);
         }
         if (s.startsWith("Default (") && s.endsWith(")")) return "Padrão (" + tr(c, s.substring(9, s.length()-1)) + ")";
+        if (s.startsWith("Recommended (") && s.endsWith(")")) return "Recomendado (" + tr(c, s.substring("Recommended (".length(), s.length()-1)) + ")";
+        if (s.startsWith("this game\'s: ")) return "do jogo: " + tr(c, s.substring("this game\'s: ".length()));
+        if (s.startsWith("Restart the game to apply ") && s.endsWith(".")) return "Reinicie o jogo para aplicar " + tr(c, s.substring("Restart the game to apply ".length(), s.length()-1)) + ".";
+        if (s.endsWith(", unavailable for this game")) return tr(c, s.substring(0, s.length()-", unavailable for this game".length())) + ", indisponível para este jogo";
         if (s.startsWith("Settings: ")) return "Configurações: " + tr(c, s.substring("Settings: ".length()));
         if (s.startsWith("Build with update ")) return "Preparar com atualização " + s.substring("Build with update ".length());
         if (s.startsWith("Added by you: ")) return "Adicionado por você: " + s.substring("Added by you: ".length());
@@ -142,7 +150,7 @@ public final class VaultLocale {
     /** Keep getText() in English for SettingsSections, GameAreas and existing comparisons.
      * Install after single-line/all-caps setup, which may replace transformations. */
     public static void localize(TextView t) {
-        if (!VaultStyle.active() || t instanceof EditText) return;
+        if (!VaultStyle.active() || t instanceof EditText || t.getTransformationMethod() instanceof Display) return;
         t.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override public void onViewAttachedToWindow(View v) { install(t); }
             @Override public void onViewDetachedFromWindow(View v) {}
