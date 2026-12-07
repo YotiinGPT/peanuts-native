@@ -33,6 +33,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.114'
@@ -110,7 +113,19 @@ jobs:
       - name: Compile independent experimental APK
         working-directory: android/app
         run: |
-          bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.2-alpha -PnxVersionCode="$((1000000 + GITHUB_RUN_NUMBER))" '-PnxLabel=Peanuts BL2 Experimental' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage"
+          set -euo pipefail
+          log="$RUNNER_TEMP/bl2-gradle.log"
+          for attempt in 1 2 3; do
+            if bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.2-alpha -PnxVersionCode="$((1000000 + GITHUB_RUN_NUMBER))" '-PnxLabel=Peanuts BL2 Experimental' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage" 2>&1 | tee "$log"; then
+              exit 0
+            fi
+            if ! grep -Eqi 'status code 429|HTTP[^[:alnum:]]*429|Too Many Requests' "$log" || [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            echo "::warning::Maven rate limit; retrying Gradle with cached downloads"
+            sleep "$((attempt * 60))"
+          done
+          exit 1
       - name: Sign final APK with permanent BL2 key and verify certificate
         run: |
           set -euo pipefail
