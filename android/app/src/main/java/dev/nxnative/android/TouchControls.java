@@ -47,6 +47,15 @@ final class TouchControls extends View {
     private int mode = MODE_AUTO;   // the "On-screen controls" setting (setMode)
     private float opacity, scale;
     private boolean haptics;
+    private boolean swipeLook;
+    private float lookGain;
+    private static final int LOOK_MODE = 100, LOOK_IDLE = 101, LOOK_RATE = 102;
+    private static final class LookSample {
+        float x, y; long time;
+        LookSample(float x, float y, long time) { this.x = x; this.y = y; this.time = time; }
+    }
+    private final android.util.SparseArray<LookSample> lookSamples = new android.util.SparseArray<>();
+    private final Runnable lookIdle = () -> { if (input && swipeLook) { Native.touch(LOOK_IDLE, 0, 0, 0); poll(); } };
 
     // The layout in pixels, as the host has it
     private int n;
@@ -101,6 +110,8 @@ final class TouchControls extends View {
         opacity = prefs().getFloat("opacity", 0.6f);
         scale = prefs().getFloat("scale", 1f);
         haptics = prefs().getBoolean("haptics", true);
+        swipeLook = dev.peanuts.ui.VaultStyle.active() && prefs().getBoolean("swipe_look", false);
+        lookGain = Math.max(0.25f, Math.min(3f, prefs().getFloat("look_gain", 1f)));
         shown = prefs().getBoolean("shown", true);
         line.setStyle(Paint.Style.STROKE);
         text.setTextAlign(Paint.Align.CENTER);
@@ -150,7 +161,9 @@ final class TouchControls extends View {
     }
 
     private void apply() {
-        if (input) Native.touchControlsEnable(active() && !editing);   // off: every touch in the picture is the game's touchscreen
+        if (input) Native.touchControlsEnable(active() && !editing);
+        resetLookSamples();
+        if (input) Native.touch(LOOK_MODE, 0, swipeLook && active() && !editing ? lookGain : 0, 0);   // off: every touch in the picture is the game's touchscreen
         Arrays.fill(pressed, 0); Arrays.fill(prev, 0); Arrays.fill(sticks, 0);
         invalidate();
     }
@@ -437,6 +450,39 @@ final class TouchControls extends View {
     // ---- Touches: the show / hide button is the launcher's; every other pointer goes to the host ----
     private void send(int action, int id, float x, float y) { if (input) Native.touch(action, id, x / getWidth(), y / getHeight()); }
 
+    private void resetLookSamples() {
+        removeCallbacks(lookIdle);
+        lookSamples.clear();
+    }
+    /** Panel, pause and background must never leave a virtual camera axis held. */
+    void releaseTouches() {
+        resetLookSamples();
+        toggleId = -1;
+        removeCallbacks(longPress);
+        if (input) Native.touch(MotionEvent.ACTION_CANCEL, 0, 0, 0);
+        poll();
+    }
+    private void lookDown(MotionEvent e, int i) {
+        if (swipeLook && active()) lookSamples.put(e.getPointerId(i), new LookSample(e.getX(i), e.getY(i), e.getEventTime()));
+    }
+    private void lookMove(MotionEvent e, int i) {
+        if (!input || !swipeLook || !active()) return;
+        int id = e.getPointerId(i);
+        LookSample s = lookSamples.get(id);
+        if (s == null || getHeight() <= 0) return;
+        long now = e.getEventTime();
+        long elapsed = now - s.time;
+        if (elapsed <= 0) return;
+        float x = e.getX(i), y = e.getY(i);
+        // Use velocity, not event count: a 120 Hz touchscreen and a 60 Hz
+        // touchscreen should turn at the same rate for the same finger speed.
+        float factor = (16.666667f / Math.max(1, elapsed)) / getHeight();
+        Native.touch(LOOK_RATE, id, (x - s.x) * factor, (y - s.y) * factor);
+        s.x = x; s.y = y; s.time = now;
+        removeCallbacks(lookIdle);
+        postDelayed(lookIdle, 42);
+    }
+
     private boolean onToggle(float x, float y) { float dx = x - tx, dy = y - ty, g = tr * 2.4f; return button && visible() && dx * dx + dy * dy <= g * g; }   // 24 units: a 48 dp target
 
     @Override public boolean onTouchEvent(MotionEvent e) {
@@ -452,15 +498,20 @@ final class TouchControls extends View {
                     if (haptics) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                     return true;
                 }
+                lookDown(e, i);
                 send(act, id, e.getX(i), e.getY(i));
                 break;
             }
             case MotionEvent.ACTION_MOVE:
-                for (int i = 0; i < e.getPointerCount(); i++) if (e.getPointerId(i) != toggleId) send(act, e.getPointerId(i), e.getX(i), e.getY(i));
+                for (int i = 0; i < e.getPointerCount(); i++) if (e.getPointerId(i) != toggleId) {
+                    send(act, e.getPointerId(i), e.getX(i), e.getY(i));
+                    lookMove(e, i);
+                }
                 break;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_POINTER_UP: {
                 int i = e.getActionIndex(), id = e.getPointerId(i);
+                lookSamples.remove(id);
                 if (id == toggleId) {
                     toggleId = -1;
                     removeCallbacks(longPress);
@@ -473,6 +524,7 @@ final class TouchControls extends View {
             case MotionEvent.ACTION_CANCEL:
                 toggleId = -1;
                 removeCallbacks(longPress);
+                resetLookSamples();
                 send(act, 0, 0, 0);
                 break;
             default:
@@ -523,6 +575,7 @@ final class TouchControls extends View {
 
     private void drawControls(Canvas c) {
         for (int i = 0; i < n; i++) {
+            if (!editing && swipeLook && kind[i] == STICK && stick[i] == 1) continue;
             boolean held = pressed[i] != 0;
             fill.setColor(held ? Color.argb(alpha(0.55f), 255, 255, 255) : Color.argb(alpha(0.35f), 0, 0, 0));
             line.setColor(Color.argb(alpha(0.9f), 255, 255, 255));
@@ -626,6 +679,40 @@ final class TouchControls extends View {
         mg.check(4000 + mode);
         mg.setOnCheckedChangeListener((g, id) -> { mode(ctx, id - 4000); setMode(id - 4000); });
         box.addView(mg);
+        if (dev.peanuts.ui.VaultStyle.active()) {
+            CheckBox look = new CheckBox(ctx);
+            look.setText("Swipe camera");
+            look.setChecked(swipeLook);
+            dev.peanuts.ui.VaultLocale.localize(look);
+            box.addView(look);
+            TextView sensitivity = new TextView(ctx);
+            SeekBar gain = new SeekBar(ctx);
+            gain.setMax(275); gain.setProgress(Math.round(lookGain * 100) - 25);
+            gain.setKeyProgressIncrement(5);
+            Runnable caption = () -> sensitivity.setText(dev.peanuts.ui.VaultLocale.tr(ctx, "Camera sensitivity") + ": " + Math.round(lookGain * 100) + "%");
+            caption.run();
+            sensitivity.setEnabled(swipeLook); gain.setEnabled(swipeLook);
+            box.addView(sensitivity); box.addView(gain);
+            look.setOnCheckedChangeListener((b, on) -> {
+                releaseTouches();
+                swipeLook = on;
+                prefs().edit().putBoolean("swipe_look", on).commit();
+                sensitivity.setEnabled(on); gain.setEnabled(on);
+                apply();
+            });
+            gain.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override public void onProgressChanged(SeekBar bar, int value, boolean user) {
+                    lookGain = (value + 25) / 100f; caption.run();
+                    if (input && swipeLook && active()) Native.touch(LOOK_MODE, 0, lookGain, 0);
+                }
+                @Override public void onStartTrackingTouch(SeekBar bar) {}
+                @Override public void onStopTrackingTouch(SeekBar bar) { prefs().edit().putFloat("look_gain", lookGain).commit(); }
+            });
+            TextView hint = new TextView(ctx);
+            hint.setText("Drag the free right half to aim. Buttons and movement still work.");
+            dev.peanuts.ui.VaultLocale.localize(hint);
+            box.addView(hint);
+        }
         TextView ol = new TextView(ctx), sl = new TextView(ctx);
         SeekBar os = new SeekBar(ctx), ss = new SeekBar(ctx);
         CheckBox hb = new CheckBox(ctx), lb = new CheckBox(ctx), tb = new CheckBox(ctx);
