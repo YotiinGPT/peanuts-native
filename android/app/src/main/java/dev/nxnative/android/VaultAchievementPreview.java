@@ -92,28 +92,40 @@ final class VaultAchievementPreview {
         words.setClickable(false);
         words.setFocusable(false);
         words.addView(text(pt?"PRÉVIA • CONQUISTA":"PREVIEW • ACHIEVEMENT",11,0xffffa444,true));
-        TextView title=text("First One's Free",17,Color.WHITE,true);
+        TextView title=text(pt?"A primeira é grátis":"First One's Free",17,Color.WHITE,true);
         LinearLayout.LayoutParams titleLp=new LinearLayout.LayoutParams(-1,-2);titleLp.topMargin=dp(5);
         words.addView(title,titleLp);
-        TextView sub=text(pt?"A primeira é grátis — apenas teste":"Visual test only — no unlock",12,0xffc6c1bc,false);
+        TextView sub=text(pt?"Apenas teste visual — sem desbloqueio":"Visual test only — no unlock",12,0xffc6c1bc,false);
         LinearLayout.LayoutParams subLp=new LinearLayout.LayoutParams(-1,-2);subLp.topMargin=dp(4);
         words.addView(sub,subLp);
-        panel.addView(words,new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER));
-        int width=Math.min(dp(316),root.getWidth()-dp(24));
-        root.addView(panel,new FrameLayout.LayoutParams(width,-2,Gravity.CENTER));
+        LinearLayout content=new LinearLayout(activity);content.setGravity(Gravity.CENTER_VERTICAL);
+        content.setPadding(dp(10),0,0,0);
+        android.widget.ImageView icon=dev.peanuts.achievements.VaultAchievementArt.view(activity,"first_gun",false,true);
+        content.addView(icon,new LinearLayout.LayoutParams(dp(52),dp(52)));
+        content.addView(words,new LinearLayout.LayoutParams(0,-2,1));
+        panel.addView(content,new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER));
+        int width=Math.min(dp(340),root.getWidth()-dp(24));
+        FrameLayout.LayoutParams position=new FrameLayout.LayoutParams(width,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+        position.topMargin=dp(14);
+        android.view.WindowInsets insets=root.getRootWindowInsets();
+        if(insets!=null)position.topMargin+=insets.getSystemWindowInsetTop();
+        root.addView(panel,position);
         card=panel;
         final int ticket=epoch;
         boolean animate=Build.VERSION.SDK_INT<26 || ValueAnimator.areAnimatorsEnabled();
         if(animate) {
-            panel.setAlpha(0f);panel.setScaleX(.96f);panel.setScaleY(.96f);
-            panel.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180).start();
+            panel.setAlpha(0f);panel.setTranslationY(-dp(90));panel.setScaleX(.94f);panel.setScaleY(.94f);
+            panel.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).setDuration(420).start();
         }
         expire=()->{
             if(ticket!=epoch || card!=panel)return;
             if(!animate){dismiss();return;}
-            panel.animate().alpha(0f).setDuration(180).withEndAction(()->{if(ticket==epoch)dismiss();}).start();
+            panel.animate().alpha(0f).translationY(-dp(72)).scaleX(.97f).scaleY(.97f)
+                .setInterpolator(new android.view.animation.AccelerateInterpolator()).setDuration(260)
+                .withEndAction(()->{if(ticket==epoch)dismiss();}).start();
         };
-        panel.postDelayed(expire,2300);
+        panel.postDelayed(expire,3400);
         AccessibilityManager manager=(AccessibilityManager)activity.getSystemService(Activity.ACCESSIBILITY_SERVICE);
         if(manager!=null&&manager.isEnabled())panel.announceForAccessibility(pt?"Prévia de conquista, apenas teste":"Achievement preview, test only");
     }

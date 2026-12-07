@@ -627,6 +627,20 @@ public final class GamePage {
         for (String key : shown) if (!key.equals(GameAreas.ADVANCED)) tiles.add(tile(a, GameAreas.area(key), got.line(key), false, upright));
         View local = localTile(a, f, upright);   // Peanuts Local: after the areas, for a game with local wireless
         if (local != null) tiles.add(local);
+        achievementTile = null;
+        if (VaultStyle.active() && "010096F00FF22000".equalsIgnoreCase(f.titleId)) {
+            achievementTile = tile(a, ACHIEVEMENTS, "", false, upright);
+            achievementTile.setOnClickListener(Feel.row(v -> dev.peanuts.achievements.VaultAchievementBrowser.open(a, VaultLocale.portuguese(a))));
+            tiles.add(achievementTile);
+            final View tile = achievementTile;
+            final TextView line = tileLines.get(ACHIEVEMENTS.key);
+            dev.peanuts.achievements.VaultAchievementBrowser.readCount(a, count -> {
+                if (achievementTile != tile || facts != f || !tile.isAttachedToWindow()) return;
+                String value = count < 0 ? (VaultLocale.portuguese(a) ? "Progresso indisponível" : "Progress unavailable") : count + "/75 " + (VaultLocale.portuguese(a) ? "desbloqueadas" : "unlocked");
+                line.setText(value); line.setVisibility(View.VISIBLE);
+                tile.setContentDescription(VaultLocale.tr(a, "Achievements") + ". " + value);
+            });
+        }
         LinearLayout row = null;
         int n = 0;
         for (View t : tiles) {
@@ -696,6 +710,8 @@ public final class GamePage {
     // ---- Peanuts Local: the tile that opens Play together (dev.peanuts.local.PlayTogether) ----
 
     private static final GameAreas.Area LOCAL = new GameAreas.Area("local", dev.peanuts.local.LocalText.TILE, "users", dev.peanuts.local.LocalText.TILE_TEXT);
+    private static final GameAreas.Area ACHIEVEMENTS = new GameAreas.Area("vault-achievements", "Achievements", "vault-trophy", "View achievement progress");
+    private static View achievementTile;
     private static View localTile;   // on the page now, null: none
 
     /**
@@ -1119,6 +1135,10 @@ public final class GamePage {
         if (buildBody != null && isIn(now, buildBody) && facts != null && facts.sheet != null && facts.sheet.explain(now)) return true;
         if (now == play) { if (facts != null && facts.play == null && facts.sheet != null) facts.sheet.explainPrimary(); else explainPlay(); return true; }
         if (now == shaderView) { explainShader(); return true; }
+        if (achievementTile != null && isIn(now, achievementTile)) {
+            BottomScreen.Explain e = start(ACHIEVEMENTS.key, ACHIEVEMENTS.icon, ACHIEVEMENTS.label, facts.name, ACHIEVEMENTS.line);
+            e.keys = keys(new String[]{"A", "Open"}, playKeyIf(), new String[]{"B", "Home"}); show(e); return true;
+        }
         if (localTile != null && isIn(now, localTile)) { explainLocal(); return true; }   // Peanuts Local
         for (View v = now; v != null && v != pane; v = v.getParent() instanceof View ? (View) v.getParent() : null) {
             if (v.getTag() instanceof Tile) { explainArea(((Tile) v.getTag()).key); return true; }

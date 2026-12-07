@@ -37,7 +37,7 @@ jobs:
           profile = Path("dm/games/010096F00FF22000")
           archive = profile / "split.zip"
           if not archive.is_file():
-              raise SystemExit("Upload the verified split.zip to dm/games/010096F00FF22000/ on bl2-native before building 0.1.18.2")
+              raise SystemExit("Upload the verified split.zip to dm/games/010096F00FF22000/ on bl2-native before building 0.1.18.3")
           hashes = {
               "shader_map.tsv": "4dd298cf91abfb47d618f5b0ffee1e6e02cc014f1c5fd87414b39183fa9fa048",
               "shader_pairs.tsv": "ffbd05fbb0e6cfe939c19493e723b454f20b474b0feea9bf324aa6848b036c23",
@@ -282,6 +282,18 @@ jobs:
             rm -f "$cover.tmp"
             echo '::warning::Official cover unavailable; the original game cover remains in use.'
           fi
+      - name: Prepare Steam achievement artwork (optional)
+        run: |
+          if python3 -c 'import PIL' || python3 -m pip install --disable-pip-version-check Pillow; then
+            python3 peanuts/scripts/vault-achievement-art.py || echo '::warning::Achievement artwork unavailable; neutral icons used.'
+          fi
+      - name: Test Vault achievement catalog and read-only progress
+        run: |
+          d="$RUNNER_TEMP/vault-achievements"
+          mkdir -p "$d"
+          javac -encoding UTF-8 -d "$d" android/app/src/main/java/dev/peanuts/achievements/VaultCatalog.java android/app/src/main/java/dev/peanuts/achievements/VaultProgress.java android/app/src/main/java/dev/peanuts/achievements/VaultAchievementList.java android/app/src/jvmtest/java/dev/peanuts/achievements/VaultProgressTest.java android/app/src/jvmtest/java/dev/peanuts/achievements/VaultAchievementListTest.java
+          java -cp "$d" dev.peanuts.achievements.VaultProgressTest
+          java -cp "$d" dev.peanuts.achievements.VaultAchievementListTest
       - name: Verify Vault branding source and visual-only change
         run: |
           python - <<'PY'
@@ -315,7 +327,7 @@ jobs:
           assert '"pt-BR"' in locale and '"en"' in locale and "a.recreate()" in locale
           assert "VaultLocale.choose(a)" in (src / "LibrarySettings.java").read_text()
           assert 'r("App language", "language")' in (src / "SettingsSections.java").read_text()
-          assert json.loads((base / "peanuts_games.json").read_text())["app_version"] == "0.1.18.2-alpha"
+          assert json.loads((base / "peanuts_games.json").read_text())["app_version"] == "0.1.18.3-alpha"
           print(f"Validated {len(words)} Brazilian Portuguese UI translations and language selector.")
           PY
       - name: Test selective texture filtering eligibility
@@ -354,7 +366,7 @@ jobs:
           set -euo pipefail
           log="$RUNNER_TEMP/bl2-gradle.log"
           for attempt in 1 2 3; do
-            if bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.18.2-alpha -PnxVersionCode="$((1000000 + GITHUB_RUN_NUMBER))" '-PnxLabel=Vault Native' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage" 2>&1 | tee "$log"; then
+            if bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.18.3-alpha -PnxVersionCode="$((1000000 + GITHUB_RUN_NUMBER))" '-PnxLabel=Vault Native' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage" 2>&1 | tee "$log"; then
               exit 0
             fi
             if ! grep -Eqi 'status code 429|HTTP[^[:alnum:]]*429|Too Many Requests' "$log" || [ "$attempt" -eq 3 ]; then
@@ -425,8 +437,8 @@ jobs:
             echo "Expected one APK, found ${#apks[@]}"
             exit 1
           fi
-          tag="bl2-v0.1.18.2-alpha-build.${GITHUB_RUN_NUMBER}"
-          asset="Vault-Native-v0.1.18.2-alpha.apk"
+          tag="bl2-v0.1.18.3-alpha-build.${GITHUB_RUN_NUMBER}"
+          asset="Vault-Native-v0.1.18.3-alpha.apk"
           cp "${apks[0]}" "$asset"
           sha256sum "$asset" > "$asset.sha256"
           cat > "$RUNNER_TEMP/vault-release-notes.md" <<EOF
@@ -443,7 +455,7 @@ jobs:
 
           ## Português — Novidades
 
-          - Prévia manual de popup de conquista centralizado no menu durante o jogo (Testar popup de conquista). Cartão escuro, símbolo da Vault alaranjado translúcido e animação curta. Apenas teste visual: não desbloqueia conquistas, não altera progresso e ainda não tem áudio.
+          - Tile Achievements/Conquistas na página do jogo, progresso local de 75 conquistas, arte original Steam quando disponível no build. Prévia manual no topo central com ícone, slide/fade e respeito à configuração de animações. Idioma segue o aplicativo. Detecção real e áudio ainda pendentes; botão de teste preservado.
           - Aba de multiplayer local renomeada para Vault Hunters CoOp, sem mudanças no protocolo.
           - Nova capa padrão do launcher com arte oficial de Borderlands 2, quando disponível na compilação. Capas pessoais e a opção de restaurar a original são preservadas.
           - Filtragem anisotrópica seletiva 2x, opcional, em Graphics > Visual enhancement, sem aumentar a resolução das texturas nem adicionar etapas de renderização.
@@ -463,7 +475,7 @@ jobs:
           else
             gh release create "$tag" "$asset" "$asset.sha256" \
               --target "$GITHUB_SHA" --prerelease --latest=false \
-              --title "Vault Native v0.1.18.2 Alpha" \
+              --title "Vault Native v0.1.18.3 Alpha" \
               --notes-file "$RUNNER_TEMP/vault-release-notes.md"
           fi
       - name: Explain release publication failure
