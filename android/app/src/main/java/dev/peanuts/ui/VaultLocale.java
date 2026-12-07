@@ -87,13 +87,13 @@ public final class VaultLocale {
         Map<String, String> map = words(c);
         String match = map.get(s);
         if (match != null) return match;
-        if (s.startsWith("Supported update: ")) return "Atualização compatível: " + s.substring(18);
-        if (s.startsWith("Title ID: ")) return "ID do jogo: " + s.substring(10);
-        if (s.startsWith("Finding the shaders: ")) return "Localizando shaders: " + progress(s.substring(21));
-        if (s.startsWith("Making shaders for this phone: ")) return "Preparando shaders para este celular: " + progress(s.substring(31));
-        if (s.startsWith("Converting the game's code: ")) return "Convertendo o código do jogo: " + progress(s.substring(28));
-        if (s.startsWith("Importing the game: ")) return "Importando o jogo: " + progress(s.substring(20));
-        if (s.startsWith("Stopped at making shaders for this phone: ")) return "Preparação de shaders interrompida: " + progress(s.substring(42));
+        if (s.startsWith("Supported update: ")) return "Atualização compatível: " + s.substring("Supported update: ".length());
+        if (s.startsWith("Title ID: ")) return "ID do jogo: " + s.substring("Title ID: ".length());
+        if (s.startsWith("Finding the shaders: ")) return "Localizando shaders: " + progress(s.substring("Finding the shaders: ".length()));
+        if (s.startsWith("Making shaders for this phone: ")) return "Preparando shaders para este celular: " + progress(s.substring("Making shaders for this phone: ".length()));
+        if (s.startsWith("Converting the game's code: ")) return "Convertendo o código do jogo: " + progress(s.substring("Converting the game's code: ".length()));
+        if (s.startsWith("Importing the game: ")) return "Importando o jogo: " + progress(s.substring("Importing the game: ".length()));
+        if (s.startsWith("Stopped at making shaders for this phone: ")) return "Preparação de shaders interrompida: " + progress(s.substring("Stopped at making shaders for this phone: ".length()));
         if (s.startsWith("About ") && s.endsWith(" left")) return progress(s);
         if (s.matches("[0-9.,]+ shaders (left|to make).*")) return progress(s);
         if (s.matches("[0-9.,]+ %.*shaders.*")) return progress(s);
@@ -101,10 +101,10 @@ public final class VaultLocale {
             int at = s.indexOf(' '); return map.getOrDefault(s.substring(0, at), s.substring(0, at)) + s.substring(at);
         }
         if (s.startsWith("Default (") && s.endsWith(")")) return "Padrão (" + tr(c, s.substring(9, s.length()-1)) + ")";
-        if (s.startsWith("Settings: ")) return "Configurações: " + tr(c, s.substring(10));
-        if (s.startsWith("Build with update ")) return "Preparar com atualização " + s.substring(18);
-        if (s.startsWith("Added by you: ")) return "Adicionado por você: " + s.substring(14);
-        if (s.startsWith("●  ")) return "●  " + tr(c, s.substring(3));
+        if (s.startsWith("Settings: ")) return "Configurações: " + tr(c, s.substring("Settings: ".length()));
+        if (s.startsWith("Build with update ")) return "Preparar com atualização " + s.substring("Build with update ".length());
+        if (s.startsWith("Added by you: ")) return "Adicionado por você: " + s.substring("Added by you: ".length());
+        if (s.startsWith("●  ")) return "●  " + tr(c, s.substring("●  ".length()));
         // Joined UI summaries: translate individual known phrases without rewriting paths or identifiers.
         for (String delimiter : new String[]{" · ", ", ", "\n"}) {
             if (!s.contains(delimiter)) continue;
