@@ -636,4 +636,4 @@ Two-thumb layout with independent button editing. Turn off to return to Classic.
 Drag the free right half to aim. FPS Mobile uses Classic geometry if swipe camera is off or the screen is narrow.	Deslize na área livre à direita para mirar. O FPS Mobile usa o layout clássico se a mira por deslize estiver desligada ou a tela for estreita.
 Startup	Inicialização
 Skip intro videos	Pular vídeos de introdução
-Experimental: skip startup movies at the next start. Does not replace video files.	Experimental: pula vídeos de inicialização na próxima abertura. Não substitui arquivos de vídeo.
+Experimental: bypass the startup movie sequence at the next start. Does not replace video files.	Experimental: ignora a sequência de vídeos de inicialização na próxima abertura. Não substitui arquivos de vídeo.

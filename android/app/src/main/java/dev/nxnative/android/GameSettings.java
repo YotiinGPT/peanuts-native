@@ -221,7 +221,7 @@ final class GameSettings {
         if (VaultBuiltinLanguage.applies(id)) {
             picture.add(new Ui.Setting(a, "⏩", "Skip intro videos", null)
                     .toggle(a, Prefs.vaultSkipIntro(a, id), (b, on) -> Prefs.vaultSkipIntro(a, id, on))
-                    .note("Experimental: skip startup movies at the next start. Does not replace video files."));
+                    .note("Experimental: bypass the startup movie sequence at the next start. Does not replace video files."));
         }
 
         // ---- Speed ----

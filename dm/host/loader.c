@@ -1027,6 +1027,19 @@ static uint8_t *module_mmap(const char *name, size_t len, int nro) {   // the ne
 // PEANUTS: apply a reviewed Warehouse plan before executable permissions, without changing any pack file.
 #include "fpslocker_plan.h"
 #include "option_patch.h"
+#include "vault_skip_intro.h"
+static void vault_skip_intro_apply(module_t *m) {
+    if (strcmp(m->name, "main") || m->nro) return;
+    const char *enabled = getenv("DM_VAULT_SKIP_INTRO");
+    if (!enabled || strcmp(enabled, "1")) return;
+    int n = vault_skip_intro_patch(m->build_id, m->base, m->text_end);
+    if (n != 1) {
+        LOG("[vault-mods] Skip intro: guard refused (%d); original startup retained", n);
+        return;
+    }
+    plat_icache_invalidate(m->base + VAULT_INTRO_OFFSET, 4);
+    LOG("[vault-mods] Skip intro: native startup-sequence early return installed (main+0x637d50)");
+}
 static void option_apply_patches(module_t *m) {
     if (strcmp(m->name, "main") || m->nro) return;
     const char *spec = getenv("DM_OPTION_PATCHES");
@@ -1103,7 +1116,7 @@ static void map_image(module_t *m, const char *dir) {
         if (a == MAP_FAILED) die("%s mmap %#llx", m->name, (unsigned long long)(pre + m->size));
         m->base = a + pre;
         memcpy(m->base, raw, fl); memcpy(a, raw + fl, sz - bl - fl); if (bl) memcpy(m->base + m->back_off, raw + sz - bl, bl);
-        free(raw); install_key_page(m); window_apply(m); fiber_pac_apply(m); pac_patch_text(m); rt_pool_apply(m); option_apply_patches(m); fpslocker_apply_plan(m);
+        free(raw); install_key_page(m); window_apply(m); fiber_pac_apply(m); pac_patch_text(m); rt_pool_apply(m); option_apply_patches(m); fpslocker_apply_plan(m); vault_skip_intro_apply(m);
         if (bl && mprotect(m->base + m->back_off, bl, PROT_READ | PROT_EXEC)) die("%s mprotect back patch", m->name);
         uint64_t rx = (m->text_end + 0x3FFF) & ~0x3FFFull;
         if (mprotect(m->base, rx, PROT_READ | PROT_EXEC)) die("%s mprotect text", m->name);
@@ -1115,7 +1128,7 @@ static void map_image(module_t *m, const char *dir) {
     m->size = fpslocker_reserve(m,(sz + 0x3FFF) & ~0x3FFFull);
     m->base = module_mmap(m->name, m->size, m->nro);   // PEANUTS: module arena (see above)
     if (m->base == MAP_FAILED) die("%s mmap", m->name);
-    memcpy(m->base, raw, sz); free(raw); install_key_page(m); window_apply(m); fiber_pac_apply(m); pac_patch_text(m); rt_pool_apply(m); option_apply_patches(m); fpslocker_apply_plan(m);
+    memcpy(m->base, raw, sz); free(raw); install_key_page(m); window_apply(m); fiber_pac_apply(m); pac_patch_text(m); rt_pool_apply(m); option_apply_patches(m); fpslocker_apply_plan(m); vault_skip_intro_apply(m);
     uint64_t rx = (m->text_end + 0x3FFF) & ~0x3FFFull;
     if (mprotect(m->base, rx, PROT_READ | PROT_EXEC)) die("%s mprotect text", m->name);
     uint64_t po = m->patch_off & ~0x3FFFull;

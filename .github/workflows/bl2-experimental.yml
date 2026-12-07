@@ -37,7 +37,7 @@ jobs:
           profile = Path("dm/games/010096F00FF22000")
           archive = profile / "split.zip"
           if not archive.is_file():
-              raise SystemExit("Upload the verified split.zip to dm/games/010096F00FF22000/ on bl2-native before building 0.1.17")
+              raise SystemExit("Upload the verified split.zip to dm/games/010096F00FF22000/ on bl2-native before building 0.1.17.1")
           hashes = {
               "shader_map.tsv": "4dd298cf91abfb47d618f5b0ffee1e6e02cc014f1c5fd87414b39183fa9fa048",
               "shader_pairs.tsv": "ffbd05fbb0e6cfe939c19493e723b454f20b474b0feea9bf324aa6848b036c23",
@@ -302,13 +302,13 @@ jobs:
           assert '"pt-BR"' in locale and '"en"' in locale and "a.recreate()" in locale
           assert "VaultLocale.choose(a)" in (src / "LibrarySettings.java").read_text()
           assert 'r("App language", "language")' in (src / "SettingsSections.java").read_text()
-          assert json.loads((base / "peanuts_games.json").read_text())["app_version"] == "0.1.17-alpha"
+          assert json.loads((base / "peanuts_games.json").read_text())["app_version"] == "0.1.17.1-alpha"
           print(f"Validated {len(words)} Brazilian Portuguese UI translations and language selector.")
           PY
-      - name: Test Vault optional startup arguments
+      - name: Test Vault guarded native startup patch
         run: |
-          javac -d "$RUNNER_TEMP/vault-startup" android/app/src/main/java/dev/nxnative/android/VaultStartupArgs.java android/app/src/test/java/dev/nxnative/android/VaultStartupArgsCheck.java
-          java -cp "$RUNNER_TEMP/vault-startup" dev.nxnative.android.VaultStartupArgsCheck
+          cc -std=c11 -Wall -Wextra -Werror -I dm/host dm/host/tests/t_vault_skip_intro.c -o "$RUNNER_TEMP/vault-skip-check"
+          "$RUNNER_TEMP/vault-skip-check"
       - name: Test actual embedded Rev4 pack and overlay ordering
         run: |
           javac -d "$RUNNER_TEMP/vault-built-in" android/app/src/main/java/dev/peanuts/mods/VaultBuiltinPack.java android/app/src/test/java/dev/peanuts/mods/VaultBuiltinPackCheck.java
@@ -337,7 +337,7 @@ jobs:
           set -euo pipefail
           log="$RUNNER_TEMP/bl2-gradle.log"
           for attempt in 1 2 3; do
-            if bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.17-alpha -PnxVersionCode="$((1000000 + GITHUB_RUN_NUMBER))" '-PnxLabel=Vault Native' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage" 2>&1 | tee "$log"; then
+            if bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.17.1-alpha -PnxVersionCode="$((1000000 + GITHUB_RUN_NUMBER))" '-PnxLabel=Vault Native' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage" 2>&1 | tee "$log"; then
               exit 0
             fi
             if ! grep -Eqi 'status code 429|HTTP[^[:alnum:]]*429|Too Many Requests' "$log" || [ "$attempt" -eq 3 ]; then
@@ -408,8 +408,8 @@ jobs:
             echo "Expected one APK, found ${#apks[@]}"
             exit 1
           fi
-          tag="bl2-v0.1.17-alpha-build.${GITHUB_RUN_NUMBER}"
-          asset="Vault-Native-v0.1.17-alpha.apk"
+          tag="bl2-v0.1.17.1-alpha-build.${GITHUB_RUN_NUMBER}"
+          asset="Vault-Native-v0.1.17.1-alpha.apk"
           cp "${apks[0]}" "$asset"
           sha256sum "$asset" > "$asset.sha256"
           if gh release view "$tag" >/dev/null 2>&1; then
@@ -417,8 +417,8 @@ jobs:
           else
             gh release create "$tag" "$asset" "$asset.sha256" \
               --target "$GITHUB_SHA" --prerelease --latest=false \
-              --title "Vault Native v0.1.17 Alpha" \
-              --notes "Adds optional Graphics > Startup > Skip intro videos using the engine's -NoStartupMovies argument (experimental on Switch, off by default, no video assets shipped). FastTravelAnywhere is documented but not enabled pending UE3 object-property patch validation. Authorized Rev4 PT-BR is bundled inside the APK, default enabled, including base and Commander Lilith. Game options selects Portuguese or original English; no external ZIP or manual import. Existing translation-only mods are ignored at launch. Same package and signing key; original NUP, saves and shaders unchanged. Device validation pending. Build #$GITHUB_RUN_NUMBER. Source and build: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+              --title "Vault Native v0.1.17.1 Alpha" \
+              --notes "Fixes optional Graphics > Startup > Skip intro videos: the previous command-line flag was received but did not skip the videos on device. Uses a verified-build guarded native early return from GameThreadInitiateStartupSequence. Experimental, off by default for new installs; existing preference retained. No video assets shipped. FastTravelAnywhere is documented but not enabled pending UE3 object-property patch validation. Authorized Rev4 PT-BR is bundled inside the APK, default enabled, including base and Commander Lilith. Game options selects Portuguese or original English; no external ZIP or manual import. Existing translation-only mods are ignored at launch. Same package and signing key; original NUP, saves and shaders unchanged. Device validation pending. Build #$GITHUB_RUN_NUMBER. Source and build: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           fi
       - name: Explain release publication failure
         if: failure()
