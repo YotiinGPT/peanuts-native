@@ -386,6 +386,8 @@ public final class ModsSection {
         for (ModStore.Mod m : mods) if (m.enabled && dev.peanuts.mods.VaultTranslation.legacy(m)) { chosen = m; active++; }
         if (active == 1 && dev.peanuts.mods.VaultTranslation.candidate(chosen))
             return s.vaultText("Português (Brasil)", "Portuguese (Brazil)") + " · " + chosen.name;
+        if (dev.peanuts.mods.VaultTranslation.automaticPending(ModRuntime.modsRoot(s.home)))
+            return s.vaultText("Português (Brasil) — aplicação automática ao iniciar", "Portuguese (Brazil) — automatic at next start");
         if (active > 0) return s.vaultText("Tradução antiga ou conflitante — selecione Rev4", "Old or conflicting translation — select Rev4");
         return s.vaultText("Inglês — original", "English — original");
     }
@@ -429,7 +431,9 @@ public final class ModsSection {
     private void vaultTranslationChoose() {
         if (importTitle != null || deleteTitle != null) return;
         List<ModStore.Mod> langs = dev.peanuts.mods.VaultTranslation.candidates(ModRuntime.mods(home, titleId));
-        String[] labels = new String[langs.size() + 1];
+        boolean pending = dev.peanuts.mods.VaultTranslation.automaticPending(ModRuntime.modsRoot(home));
+        String[] labels = new String[langs.size() + 2];
+        labels[labels.length - 1] = vaultText("Português (Brasil) — aplicar Rev4 automaticamente", "Portuguese (Brazil) — automatically apply Rev4");
         labels[0] = vaultText("Inglês — original (desativar traduções)", "English — original (disable translations)");
         int checked = 0, active = 0;
         for (int i = 0; i < langs.size(); i++) {
@@ -437,14 +441,19 @@ public final class ModsSection {
             labels[i + 1] = vaultText("Português / tradução: ", "Translation: ") + vaultTranslationLabel(m);
             if (m.enabled) { checked = i + 1; active++; }
         }
+        if (pending && active == 0) checked = labels.length - 1;
         new AlertDialog.Builder(a)
                 .setTitle(vaultText("Idioma do jogo", "Game language"))
                 .setSingleChoiceItems(labels, active > 1 ? -1 : checked, (d, which) -> {
                     d.dismiss();
                     if (importTitle != null || deleteTitle != null) return;
-                    String folder = which == 0 ? null : langs.get(which - 1).dir.getName();
                     try {
-                        dev.peanuts.mods.VaultTranslation.select(ModRuntime.modsRoot(home), titleId, folder);
+                        if (which == labels.length - 1) {
+                            dev.peanuts.mods.VaultTranslation.requestAutomatic(ModRuntime.modsRoot(home));
+                        } else {
+                            String folder = which == 0 ? null : langs.get(which - 1).dir.getName();
+                            dev.peanuts.mods.VaultTranslation.select(ModRuntime.modsRoot(home), titleId, folder);
+                        }
                         if (vaultDone != null) vaultDone.run();
                         Toast.makeText(a, vaultText("Reinicie o jogo para aplicar o idioma.", "Restart the game to apply the language."), Toast.LENGTH_SHORT).show();
                     } catch (IOException e) {

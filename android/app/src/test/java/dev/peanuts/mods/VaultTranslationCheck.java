@@ -37,8 +37,15 @@ public final class VaultTranslationCheck {
         ModStore.Mod old=mod(root,"diagnostic",true,false);
         mod(root,"other",false,false); mod(root,"code",true,true);
         check(VaultTranslation.legacy(old)&&!VaultTranslation.candidate(old));
+        check(VaultTranslation.automaticPending(root));
         try { VaultTranslation.importZip(fixture(temp,false),root,TITLE); throw new AssertionError(); } catch(IOException expected) {}
         check(ModStore.list(root,TITLE).stream().allMatch(m->m.enabled));
+        // No valid local archive: disable diagnostic, keep pending. A mismatched archive never auto-installs.
+        File fake = new File(temp,VaultTranslation.REV4_FILE);
+        Files.copy(fixture(temp,true).toPath(),fake.toPath());
+        check(VaultTranslation.autoApply(root,TITLE,temp).contains("not found"));
+        check(VaultTranslation.automaticPending(root));
+        check(ModStore.list(root,TITLE).stream().filter(m->m.dir.getName().equals("diagnostic")).noneMatch(m->m.enabled));
         String selected=VaultTranslation.importZip(fixture(temp,true),root,TITLE);
         List<ModStore.Mod> mods=ModStore.list(root,TITLE);
         check(mods.get(0).dir.getName().equals(selected)&&mods.get(0).enabled&&VaultTranslation.candidate(mods.get(0)));
@@ -48,6 +55,12 @@ public final class VaultTranslationCheck {
         mods=ModStore.list(root,TITLE);
         check(VaultTranslation.candidates(mods).stream().noneMatch(m->m.enabled));
         check(mods.stream().filter(m->m.dir.getName().equals("other")||m.dir.getName().equals("code")).allMatch(m->m.enabled));
-        System.out.println("Vault language ZIP and selection regression checks passed");
+        check(!VaultTranslation.automaticPending(root));
+        check(VaultTranslation.autoApply(root,TITLE,temp).equals("saved language selection"));
+        check(VaultTranslation.candidates(ModStore.list(root,TITLE)).stream().noneMatch(m->m.enabled));
+        VaultTranslation.requestAutomatic(root);
+        check(VaultTranslation.autoApply(root,TITLE,temp).startsWith("activated existing"));
+        check(VaultTranslation.candidates(ModStore.list(root,TITLE)).stream().anyMatch(m->m.enabled));
+        System.out.println("Vault language ZIP, automatic migration and explicit English selection checks passed");
     }
 }

@@ -1073,9 +1073,21 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
                 GameFonts.place(new File(getFilesDir(), "fonts"), GameFonts.EXT, Streams.readAll(fin));   // PEANUTS: Android 12 (Streams: the same call from API 33)
             } catch (java.io.FileNotFoundException e) {   // an APK built without fontTools: the host's [YELLOW] line says so
             } catch (IOException e) { unknownNotes.add("[nxlaunch] the button-icon font is not placed (" + e.getMessage() + "): button icons in game text draw as '?'"); }
+            File modHome = dev.peanuts.build.NspDirect.gameHome(game);   // PEANUTS: mods beside direct/, .nup, or inside folder dump
+            if (dev.peanuts.settings.ModsSection.vaultLanguage(id) && modHome != null) {
+                try {
+                    File langRoot = dev.peanuts.mods.ModRuntime.modsRoot(modHome);
+                    String result = dev.peanuts.mods.VaultTranslation.autoApply(langRoot, id, modHome,
+                        game.getParentFile(), android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS),
+                        getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS));
+                    Prefs.gameLang(this, id, "en-US");
+                    quietNotes.add("[vault-localization] " + result);
+                } catch (IOException | RuntimeException e) {
+                    quietNotes.add("[vault-localization] automatic install could not finish: " + e);
+                }
+            }
             String gpuNote = settingsEnv(id, pack, env);   // PEANUTS: pass the pack build for FPSLocker selection
             cheatsMerged = false;   // PEANUTS: decided anew at each start (this screen's object may start a game again)
-            File modHome = dev.peanuts.build.NspDirect.gameHome(game);   // PEANUTS: mods beside direct/, .nup, or inside folder dump
             cheatMods = dev.peanuts.mods.ModRuntime.cheatsDirs(modHome, id, packDir);   // PEANUTS: for cheatsEnv (ModCheats)
             cheatsEnv(id, pack, packDir, env);
             // The 3D scene (Game settings › Resolution, ResPresets; Advanced › 3D scene, SceneRes): the chosen RomFS overlay in the pack, made by the pack step from the player's files,
