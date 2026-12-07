@@ -55,9 +55,14 @@ final class TouchControls extends View {
         float x, y; long time;
         LookSample(float x, float y, long time) { this.x = x; this.y = y; this.time = time; }
     }
-    private final android.util.SparseArray<LookSample> lookSamples = new android.util.SparseArray<>();
+    // Capture exactly one Android pointer ID at DOWN. MOVE indices are not IDs
+    // and other fingers must never feed or prolong camera input.
+    private int lookId = -1;
+    private LookSample lookSample;
     private final Runnable lookIdle = this::idleLook;
-    private void idleLook() { if (input && swipeLook) { Native.touch(LOOK_IDLE, 0, 0, 0); poll(); } }
+    private void idleLook() {
+        if (input && swipeLook && lookId >= 0) { Native.touch(LOOK_IDLE, lookId, 0, 0); poll(); }
+    }
 
     // The layout in pixels, as the host has it
     private int n;
@@ -484,7 +489,7 @@ final class TouchControls extends View {
 
     private void resetLookSamples() {
         removeCallbacks(lookIdle);
-        lookSamples.clear();
+        lookId = -1; lookSample = null;
     }
     /** Panel, pause and background must never leave a virtual camera axis held. */
     void releaseTouches() {
@@ -494,25 +499,48 @@ final class TouchControls extends View {
         if (input) Native.touch(MotionEvent.ACTION_CANCEL, 0, 0, 0);
         poll();
     }
-    private void lookDown(MotionEvent e, int i) {
-        if (swipeLook && active() && !directMenuTouch) lookSamples.put(e.getPointerId(i), new LookSample(e.getX(i), e.getY(i), e.getEventTime()));
+    /** Same circular hit test and grab radii as input_map.c. Ownership never
+     * changes when a movement finger crosses into the camera half. */
+    private int hitControl(float x,float y) {
+        int best=-1; float score=Float.MAX_VALUE;
+        for(int i=0;i<n;i++) {
+            float grab=kind[i]==STICK?1.4f:kind[i]==DPAD?1.3f:1f;
+            float d=(float)Math.hypot(x-cx[i],y-cy[i])/r[i];
+            if(d<=grab && d<score) { best=i; score=d; }
+        }
+        return best;
     }
-    private void lookMove(MotionEvent e, int i) {
-        if (!input || !swipeLook || !active() || directMenuTouch) return;
-        int id = e.getPointerId(i);
-        LookSample s = lookSamples.get(id);
-        if (s == null || getHeight() <= 0) return;
-        long now = e.getEventTime();
-        long elapsed = now - s.time;
-        if (elapsed <= 0) return;
-        float x = e.getX(i), y = e.getY(i);
-        // Use velocity, not event count: a 120 Hz touchscreen and a 60 Hz
-        // touchscreen should turn at the same rate for the same finger speed.
-        float factor = (16.666667f / Math.max(1, elapsed)) / getHeight();
-        Native.touch(LOOK_RATE, id, (x - s.x) * factor, (y - s.y) * factor);
-        s.x = x; s.y = y; s.time = now;
+    private void lookDown(MotionEvent e,int i) {
+        if (!swipeLook || !active() || directMenuTouch || lookId>=0) return;
+        float x=e.getX(i), y=e.getY(i);
+        int ctl=hitControl(x,y);
+        boolean freeRight=x>=getWidth()*(picX+picW*.5f) && x<getWidth()*(picX+picW)
+                && y>=getHeight()*picY && y<getHeight()*(picY+picH);
+        if (ctl>=0 ? kind[ctl]!=STICK || stick[ctl]!=1 : !freeRight) return;
+        lookId=e.getPointerId(i);
+        lookSample=new LookSample(x,y,e.getEventTime());
+    }
+    private void lookMove(MotionEvent e) {
+        if (!input || !swipeLook || !active() || directMenuTouch || lookId<0 || lookSample==null) return;
+        int i=e.findPointerIndex(lookId);
+        if(i<0 || getHeight()<=0) return;
+        LookSample s=lookSample;
+        long now=e.getEventTime(), elapsed=now-s.time;
+        if(elapsed<=0) return;
+        float x=e.getX(i), y=e.getY(i), dx=x-s.x, dy=y-s.y;
+        s.x=x; s.y=y; s.time=now;
+        // High anti-deadzone used to amplify microscopic contact jitter.
+        // Keep very small samples neutral, even with another finger moving.
+        float noise=.5f*getResources().getDisplayMetrics().density;
+        if(Math.hypot(dx,dy)<noise) {
+            Native.touch(LOOK_IDLE,lookId,0,0);
+            removeCallbacks(lookIdle);
+            return;
+        }
+        float factor=(16.666667f/Math.max(1,elapsed))/getHeight();
+        Native.touch(LOOK_RATE,lookId,dx*factor,dy*factor);
         removeCallbacks(lookIdle);
-        postDelayed(lookIdle, 42);
+        postDelayed(lookIdle,42);
     }
 
     private boolean onToggle(float x, float y) { float dx = x - tx, dy = y - ty, g = tr * 2.4f; return button && visible() && dx * dx + dy * dy <= g * g; }   // 24 units: a 48 dp target
@@ -554,13 +582,13 @@ final class TouchControls extends View {
             case MotionEvent.ACTION_MOVE:
                 for (int i = 0; i < e.getPointerCount(); i++) if (e.getPointerId(i) != toggleId && e.getPointerId(i) != menuTouchId) {
                     send(act, e.getPointerId(i), e.getX(i), e.getY(i));
-                    lookMove(e, i);
                 }
+                lookMove(e); // once per MotionEvent, only the captured camera pointer
                 break;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_POINTER_UP: {
                 int i = e.getActionIndex(), id = e.getPointerId(i);
-                lookSamples.remove(id);
+                if(id==lookId) resetLookSamples();
                 if (id == menuTouchId) {
                     menuTouchId = -1;
                     if (menuTouchButton(e.getX(i), e.getY(i))) setDirectMenuTouch(!directMenuTouch);
