@@ -1,4 +1,4 @@
-# Experimental Android bring-up; not a released or playable profile yet.
+# Experimental Android profile: first 30 FPS runtime test passed on POCO F7; higher rates unverified.
 # Adapted from nxnative (MIT, copyright 2026 seedds); see README.md.
 # Borderlands 2: Game of the Year Edition, Switch update 1.0.2 (v131072).
 # Gearbox's Unreal Engine 3 (package version 884, licensee 46), Wwise, SDK 9.3.0, NVN.
@@ -39,3 +39,14 @@ depth_mode	zero
 # ---- Shader split ----
 shader_groups	/WillowGame/=willowgame
 shader_note	Borderlands 2: Game of the Year Edition shaders
+
+# Experimental Android frame-rate selector. 30 is the default cap; Game owned leaves the original code and interval untouched.
+# Adapted from the user-supplied BL2 60fps IPS32 (author not identified in archive).
+# IPS address 0x12af22c includes the 0x100 NSO header; main text offset is 0x12af12c.
+# Original word verified against the supplied matching 1.0.2 NSO text; the loader checks it again before writing.
+# The code plan plus native host frame limiter does not require a new shader library or modify the NUP.
+fps_limit	30
+fps_modes	30,40,60
+fps_limit_min	30
+fps_limit_present	1
+fpslocker_plan	f7c233469f20ee3f2383f3cd5bcf775a	m0x12af12c	e1070032	21008052
