@@ -662,6 +662,17 @@ public final class PackService extends Service {
                 return;
             }
             dropOtherSplitScans(j);
+            if (j.bl2DiscoveryNeedsReset()) {
+                stepLog(j, "BL2 discovery revision changed: discarding old discovery and translation outputs; keeping the NUP and rewritten modules");
+                Outputs.delete(new File(j.dir(), "split"));
+                Job.deleteTree(new File(j.dir(), "split.tmp"));
+                Job.deleteTree(j.splitScan(this));
+                Job.deleteTree(j.ueShaders(this));
+                j.deleteResults(this);
+                Job.deleteTree(new File(j.dir(), "lib"));
+                j.resetBl2Discovery();
+                save(j, true);
+            }
             if (j.apkChanged()) {
                 stepLog(j, "the job's shaders are from another app version: translating them again");
                 j.resetChainSteps();
