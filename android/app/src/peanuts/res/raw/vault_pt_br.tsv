@@ -501,3 +501,128 @@ Driver installed	Driver instalado
 Unsupported	Não compatível
 Supported	Compatível
 Game not supported	Jogo não compatível
+General	Geral
+Find	Buscar
+New	Novos
+Working	Processando
+More options	Mais opções
+Game name	Nome do jogo
+Game update	Atualização do jogo
+Build needed	Preparação necessária
+Not supported yet	Ainda não compatível
+No game found	Nenhum jogo encontrado
+Use a kit file	Usar um arquivo de kit
+Settings:	Configurações:
+Preparing graphics	Preparando gráficos
+Preparation	Preparação
+Add your keys first in Settings › Console, then build.	Primeiro adicione suas chaves em Configurações › Console e depois prepare o jogo.
+Add your firmware first in Settings › Console, then build.	Primeiro adicione o firmware em Configurações › Console e depois prepare o jogo.
+Making shaders for this phone stopped. Tap Retry. If it stops again, share the build log with a bug report.	A preparação de shaders foi interrompida. Toque em Tentar novamente. Se parar de novo, compartilhe o log de preparação ao relatar o problema.
+Borderlands 2 shader discovery finished. The experimental profile still needs its reference tables. Share the build log.	A localização de shaders de Borderlands 2 terminou. O perfil experimental ainda precisa das tabelas de referência. Compartilhe o log de preparação.
+Try again?	Tentar novamente?
+Try anyway?	Tentar mesmo assim?
+Remove from the queue?	Remover da fila?
+Build 1 game?	Preparar 1 jogo?
+Stop the game?	Encerrar o jogo?
+The game ends; unsaved progress is lost. The log stays for Share log.	O jogo será encerrado; o progresso não salvo será perdido. O log continuará disponível para compartilhamento.
+Pause the game	Pausar o jogo
+Back to the game	Voltar ao jogo
+Pause when the game comes back from the background	Pausar quando voltar ao jogo
+Full game speed at low frame rates	Manter a velocidade normal do jogo com FPS baixo
+Hold 60 fps: never drop to 30, no frame holds	Manter 60 FPS: sem limitar a 30 ou repetir quadros
+Rumble (the game's vibration)	Vibração do jogo
+Custom setup	Configuração personalizada
+Restart the game to apply Fill.	Reinicie o jogo para aplicar o preenchimento.
+Restart the game to leave Fill.	Reinicie o jogo para desativar o preenchimento.
+Don't show this again	Não mostrar novamente
+Details are also in Settings › Readiness check.	Os detalhes também estão em Configurações › Verificação de compatibilidade.
+Menu: swipe in from the right edge, or press Back	Menu: deslize da borda direita ou pressione Voltar
+Tap to continue  (A or Start on a gamepad)	Toque para continuar (A ou Start no controle)
+The in-game panel changes the frame rate cap, Hold 60 fps and Full game speed while the game runs.	O painel durante o jogo permite alterar o limite de FPS, manter 60 FPS e controlar a velocidade do jogo.
+Your own values stay: change any setting below.	Suas preferências são mantidas. Altere qualquer opção abaixo.
+Recommended puts them back.	A opção Recomendado restaura os valores.
+Use recommended settings	Usar configurações recomendadas
+Advanced (for testers)	Avançado (para testadores)
+window and 3D scene set apart	Janela e cena 3D configuradas separadamente
+needs Prepare again	Requer nova preparação
+The settings you changed for this game that have a recommendation for this phone take it again. Your other settings stay.	As opções com recomendações para este celular serão restauradas. As demais configurações serão mantidas.
+The game will follow global settings.	O jogo seguirá as configurações gerais.
+What the game's GPU timestamps measure: per segment lets its dynamic resolution see the real GPU time	Define como os tempos da GPU são medidos. Por segmento permite à resolução dinâmica medir o tempo real da GPU.
+On this phone	Neste celular
+This device	Este dispositivo
+Driver downloads	Downloads de drivers
+Download drivers	Baixar drivers
+No drivers installed	Nenhum driver instalado
+Install driver	Instalar driver
+Remove driver	Remover driver
+System is the phone's own driver. A custom one can make a game run faster or look right, and another game worse.	Sistema usa o driver original do celular. Um driver personalizado pode melhorar o desempenho ou os gráficos de um jogo e piorar os de outro.
+This source has no driver zips in its releases.	Esta fonte não tem arquivos ZIP de drivers nas versões publicadas.
+Check the connection and try again.	Verifique a conexão e tente novamente.
+Choose a driver	Selecionar um driver
+GPU	GPU
+CPU	CPU
+RAM	RAM
+FPS	FPS
+Touch controls	Controles de toque
+Layout	Layout
+Edit layout	Editar layout
+Reset layout	Restaurar layout
+Opacity	Opacidade
+Scale	Escala
+Hide controls	Ocultar controles
+Show controls	Mostrar controles
+Controller connected	Controle conectado
+Controller disconnected	Controle desconectado
+Controller settings	Configurações do controle
+Dead zone	Zona morta
+Sensitivity	Sensibilidade
+Vibration	Vibração
+Gyroscope	Giroscópio
+Button	Botão
+Profile	Perfil
+Create profile	Criar perfil
+Edit profile	Editar perfil
+Delete profile	Excluir perfil
+New user	Novo usuário
+Add user	Adicionar usuário
+Remove user	Remover usuário
+Rename	Renomear
+Switch user	Trocar usuário
+Your saves	Seus dados salvos
+Import saves	Importar saves
+Export saves	Exportar saves
+Select save	Selecionar save
+Backup saves	Fazer backup dos saves
+Restore backup	Restaurar backup
+No backups	Nenhum backup
+Add mod from file	Adicionar mod de arquivo
+Build with mods	Preparar com mods
+Remove mod	Remover mod
+Enable all	Ativar todos
+Disable all	Desativar todos
+Installed mods	Mods instalados
+Available cheats	Trapaças disponíveis
+New folder	Nova pasta
+No folders	Nenhuma pasta
+File access	Acesso aos arquivos
+Permission required	Permissão necessária
+Open settings	Abrir configurações
+Not enough space	Espaço insuficiente
+Available space	Espaço disponível
+Used space	Espaço usado
+Total size	Tamanho total
+Unknown error	Erro desconhecido
+Something went wrong	Algo deu errado
+Save changes	Salvar alterações
+Discard changes	Descartar alterações
+Reset settings	Restaurar configurações
+All done	Tudo pronto
+All done at about	Conclusão prevista por volta de
+No games	Nenhum jogo
+No updates available	Nenhuma atualização disponível
+Build completed	Preparação concluída
+No game files or keys included.	Nenhum arquivo de jogo ou chave incluído.
+The releases did not load	Não foi possível carregar as versões
+System default	Padrão do sistema
+Use system driver	Usar driver do sistema
+Ported from Eden (GPL-3.0-or-later). Lossless.dll is yours; it is never part of the app.	Portado do Eden (GPL-3.0-ou-posterior). O arquivo Lossless.dll é fornecido pelo usuário; não faz parte do aplicativo.
