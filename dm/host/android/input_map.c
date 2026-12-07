@@ -204,7 +204,7 @@ static int in_game(const nxin_touch *t, float x, float y) { return x >= t->gx &&
 int nxin_touch_event(nxin_touch *t, int action, int id, float x, float y) {
     int k = -1; for (int i = 0; i < t->np; i++) if (t->p[i].id == id) k = i;
     if (action == AM_LOOK_MODE) {
-        float gain = isfinite(x) && x > 0 ? fminf(x, 3.0f) : 0;
+        float gain = isfinite(x) && x > 0 ? fminf(x, 12.0f) : 0;
         if (gain == t->look_gain) return 0;
         int r = nxin_touch_event(t, AM_CANCEL, 0, 0, 0);
         t->look_gain = gain;
@@ -219,10 +219,15 @@ int nxin_touch_event(nxin_touch *t, int action, int id, float x, float y) {
     if (action == AM_LOOK_RATE) {
         if (k < 0 || t->p[k].ctl != -3 || !t->enabled) return 0;
         // x/y are relative travel per 16.67 ms, in screen-height units, y down.
-        float sx = isfinite(x) ? x * 18.0f * t->look_gain : 0;
-        float sy = isfinite(y) ? -y * 18.0f * t->look_gain : 0;
+        // More headroom for a shooter: compensate the game's stick dead zone
+        // without applying a nonzero axis when the finger is stationary.
+        float sx = isfinite(x) ? fmaxf(-1, fminf(1, x)) * 24.0f * t->look_gain : 0;
+        float sy = isfinite(y) ? -fmaxf(-1, fminf(1, y)) * 24.0f * t->look_gain : 0;
         float m = hypotf(sx, sy);
-        if (m > 1) { sx /= m; sy /= m; }
+        if (m > 0.00001f) {
+            float out = 0.16f + 0.84f * powf(fminf(m, 1.0f), 0.80f);
+            sx *= out / m; sy *= out / m;
+        } else sx = sy = 0;
         t->sx[1] = sx; t->sy[1] = sy;
         return 1;
     }
