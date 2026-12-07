@@ -16,5 +16,7 @@ jobs:
           java-version: '17'
       - run: |
           mkdir -p /tmp/vault-ach
-          javac -encoding UTF-8 -d /tmp/vault-ach android/app/src/main/java/dev/peanuts/achievements/VaultCatalog.java android/app/src/main/java/dev/peanuts/achievements/VaultProgress.java android/app/src/jvmtest/java/dev/peanuts/achievements/VaultProgressTest.java
+          javac -encoding UTF-8 -d /tmp/vault-ach android/app/src/main/java/dev/peanuts/achievements/VaultCatalog.java android/app/src/main/java/dev/peanuts/achievements/VaultProgress.java android/app/src/main/java/dev/peanuts/achievements/VaultAchievementList.java android/app/src/jvmtest/java/dev/peanuts/achievements/VaultProgressTest.java android/app/src/jvmtest/java/dev/peanuts/achievements/VaultAchievementListTest.java
           java -cp /tmp/vault-ach dev.peanuts.achievements.VaultProgressTest
+
+          java -cp /tmp/vault-ach dev.peanuts.achievements.VaultAchievementListTest
