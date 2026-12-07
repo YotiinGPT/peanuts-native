@@ -29,6 +29,49 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.14'
+      - name: Validate and unpack BL2 reference tables
+        run: |
+          python - <<'PY'
+          import hashlib, re, zipfile
+          from collections import defaultdict, Counter
+          from pathlib import Path
+          profile = Path("dm/games/010096F00FF22000")
+          archive = profile / "split.zip"
+          if not archive.is_file():
+              raise SystemExit("Upload the verified split.zip to dm/games/010096F00FF22000/ on bl2-native before building 0.1.4")
+          hashes = {
+              "shader_map.tsv": "4dd298cf91abfb47d618f5b0ffee1e6e02cc014f1c5fd87414b39183fa9fa048",
+              "shader_pairs.tsv": "ffbd05fbb0e6cfe939c19493e723b454f20b474b0feea9bf324aa6848b036c23",
+              "shader_facts.tsv": "f2ba7b14c9b0912d59d94603955272d90ab8f1b5b538d5f541340e5c62f089cb",
+              "pso_pairs.tsv": "f7ff7877621c87f2aad2cfbdd8d307f55c6b02161dd3e80adb19a3eb2f668d57",
+          }
+          tables = {}
+          with zipfile.ZipFile(archive) as z:
+              assert len(z.namelist()) == 5 and set(z.namelist()) == set(hashes) | {"complete"}
+              for name, expected in hashes.items():
+                  assert z.getinfo(name).file_size < 10_000_000, name
+                  data = z.read(name)
+                  assert hashlib.sha256(data).hexdigest() == expected, name
+                  tables[name] = data
+          def rows(name):
+              return [s.split("\t") for s in tables[name].decode("utf-8").splitlines() if s and not s.startswith("#")]
+          mapped = rows("shader_map.tsv")
+          assert mapped.pop(0) == ["package", "index", "stage", "dm_ctl_sha16", "source"]
+          keys, indexes = {}, defaultdict(list)
+          for package, idx, stage, key, source in mapped:
+              assert re.fullmatch(r"[0-9a-f]{16}", key) and key not in keys
+              keys[key] = stage
+              indexes[package].append(int(idx))
+          assert Counter(keys.values()) == {"pixel": 53058, "vertex": 4428}
+          assert all(v == list(range(len(v))) for v in indexes.values())
+          pairs = [tuple(row) for row in rows("shader_pairs.tsv")]
+          assert len(pairs) == len(set(pairs)) == 8856
+          assert all(keys[a] == "vertex" and keys[b] == "pixel" for a,b in pairs)
+          for name, data in tables.items():
+              (profile / name).write_bytes(data)
+          archive.unlink()  # workspace only; do not bundle duplicate archive into APK
+          print("Validated 57,486 unique BL2 shaders and 8,856 pairs; reference tables ready.")
+          PY
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -142,7 +185,7 @@ jobs:
           set -euo pipefail
           log="$RUNNER_TEMP/bl2-gradle.log"
           for attempt in 1 2 3; do
-            if bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.3-alpha -PnxVersionCode="$((1000000 + GITHUB_RUN_NUMBER))" '-PnxLabel=Peanuts BL2 Experimental' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage" 2>&1 | tee "$log"; then
+            if bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.4-alpha -PnxVersionCode="$((1000000 + GITHUB_RUN_NUMBER))" '-PnxLabel=Peanuts BL2 Experimental' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage" 2>&1 | tee "$log"; then
               exit 0
             fi
             if ! grep -Eqi 'status code 429|HTTP[^[:alnum:]]*429|Too Many Requests' "$log" || [ "$attempt" -eq 3 ]; then
@@ -202,8 +245,8 @@ jobs:
             echo "Expected one APK, found ${#apks[@]}"
             exit 1
           fi
-          tag="bl2-v0.1.3-alpha-build.${GITHUB_RUN_NUMBER}"
-          asset="Peanuts-BL2-v0.1.3-alpha-build-${GITHUB_RUN_NUMBER}.apk"
+          tag="bl2-v0.1.4-alpha-build.${GITHUB_RUN_NUMBER}"
+          asset="Peanuts-BL2-v0.1.4-alpha-build-${GITHUB_RUN_NUMBER}.apk"
           cp "${apks[0]}" "$asset"
           sha256sum "$asset" > "$asset.sha256"
           if gh release view "$tag" >/dev/null 2>&1; then
@@ -211,6 +254,6 @@ jobs:
           else
             gh release create "$tag" "$asset" "$asset.sha256" \
               --target "$GITHUB_SHA" --prerelease --latest=false \
-              --title "Peanuts BL2 v0.1.3 Alpha — build $GITHUB_RUN_NUMBER" \
-              --notes "Experimental full Peanuts library plus Borderlands 2 (1.0.2). Includes the native on-device importer, UE3/DLC shader discovery fixes and a one-time invalidation of stale BL2 shader discovery outputs. The NUP and rewritten modules are retained. BL2 discovery now uses at most two workers, single-file batches, and exact shader byte deduplication to reduce memory use. BL2 shader reference tables and gameplay are not yet validated. No game files or keys included. Source and build: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+              --title "Peanuts BL2 v0.1.4 Alpha — build $GITHUB_RUN_NUMBER" \
+              --notes "Experimental full Peanuts library plus Borderlands 2 (1.0.2). Includes the native on-device importer, UE3/DLC shader discovery fixes and a one-time invalidation of stale BL2 shader discovery outputs. The NUP and rewritten modules are retained. BL2 discovery now uses at most two workers, single-file batches, and exact shader byte deduplication to reduce memory use. Includes verified reference tables from the on-device full scan: 57,486 shader keys and 8,856 pairs. Android shader translation and gameplay are not yet validated. No game files or keys included. Source and build: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           fi
