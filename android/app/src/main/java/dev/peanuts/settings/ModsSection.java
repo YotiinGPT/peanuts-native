@@ -334,6 +334,8 @@ public final class ModsSection {
             new Thread(() -> { ModStore.sweepDeleted(root, titleId); if (mergeCopies(app, root, titleId)) MAIN.post(() -> { renderCurrent(); if (listChanged != null) listChanged.run(); }); }, "peanuts-mod-sweep").start();
         }
         if (importTitle == null && SWEPT.add("the app's cache")) ModImportUi.sweepStaging(a);
+        if (dev.peanuts.ui.VaultStyle.active() && dev.peanuts.mods.VaultTranslation.TITLE.equalsIgnoreCase(titleId))
+            vaultTranslationRow(mods, !importing && importTitle == null && deleteTitle == null);
         if (mods.isEmpty() && !importing) body.addView(icon(ui.setting("🧩", "No mods installed", "Files, cheats and code mods from this device", null), "mods"), SectionUi.lp(0, 0));
         boolean built = false;   // the code mods that are on have their build (the chip of a code mod says so)
         if (ModStore.needsBuild(mods)) { try { Variant v = variant(mods); built = v.stopTitle == null && v.problem == null; } catch (RuntimeException e) { built = false; } }
@@ -360,6 +362,60 @@ public final class ModsSection {
         LinearLayout buttons = SectionUi.buttons(a);
         SectionUi.add(buttons, ui.button("Install mod…", SectionUi.PRIMARY, v -> install()), importTitle == null && deleteTitle == null);   // one import or delete at a time: its line is one field
         body.addView(buttons, SectionUi.lp(0, 4));
+    }
+
+    private String vaultText(String pt, String en) {
+        return dev.peanuts.ui.VaultLocale.portuguese(a) ? pt : en;
+    }
+
+    private String vaultTranslationLabel(ModStore.Mod m) {
+        boolean complete = dev.peanuts.mods.VaultTranslation.base(m) && dev.peanuts.mods.VaultTranslation.lilith(m);
+        return m.name + " — " + (complete ? vaultText("Jogo + Lilith", "Game + Lilith")
+                : vaultText("Localização parcial", "Partial localization"));
+    }
+
+    private void vaultTranslationRow(List<ModStore.Mod> mods, boolean ready) {
+        List<ModStore.Mod> langs = dev.peanuts.mods.VaultTranslation.candidates(mods);
+        String summary = vaultText("Inglês — original", "English — original");
+        int active = 0;
+        for (ModStore.Mod m : langs) if (m.enabled) { summary = vaultTranslationLabel(m); active++; }
+        if (active > 1) summary = vaultText("Conflito: selecione uma tradução", "Conflict: select one translation");
+        if (langs.isEmpty()) summary = vaultText("Importe o ZIP PT-BR Rev4 ou mais recente", "Import the PT-BR Rev4 ZIP or newer");
+        View row = ui.setting("🌐", vaultText("Idioma do jogo", "Game language"), summary, ready ? v -> vaultTranslationChoose() : null);
+        if (!ready) setEnabledDeep(row, false);
+        body.addView(row, SectionUi.lp(0, 0));
+    }
+
+    private void vaultTranslationChoose() {
+        if (importTitle != null || deleteTitle != null) return;
+        List<ModStore.Mod> langs = dev.peanuts.mods.VaultTranslation.candidates(ModRuntime.mods(home, titleId));
+        String[] labels = new String[langs.size() + 1];
+        labels[0] = vaultText("Inglês — original (desativar traduções)", "English — original (disable translations)");
+        int checked = 0, active = 0;
+        for (int i = 0; i < langs.size(); i++) {
+            ModStore.Mod m = langs.get(i);
+            labels[i + 1] = vaultText("Português / tradução: ", "Translation: ") + vaultTranslationLabel(m);
+            if (m.enabled) { checked = i + 1; active++; }
+        }
+        new AlertDialog.Builder(a)
+                .setTitle(vaultText("Idioma do jogo", "Game language"))
+                .setSingleChoiceItems(labels, active > 1 ? -1 : checked, (d, which) -> {
+                    d.dismiss();
+                    if (importTitle != null || deleteTitle != null) return;
+                    String folder = which == 0 ? null : langs.get(which - 1).dir.getName();
+                    try {
+                        dev.peanuts.mods.VaultTranslation.select(ModRuntime.modsRoot(home), titleId, folder);
+                        Toast.makeText(a, vaultText("Reinicie o jogo para aplicar o idioma.", "Restart the game to apply the language."), Toast.LENGTH_SHORT).show();
+                    } catch (IOException e) {
+                        message(vaultText("Não foi possível alterar o idioma", "Could not change game language"), e.toString());
+                    }
+                    renderCurrent();
+                })
+                .setNeutralButton(vaultText("Importar tradução ZIP", "Import translation ZIP"), (d, w) -> {
+                    pickFor = this;
+                    ModImportUi.pickZip(a, LibrarySettings.REQ_MOD_ZIP);
+                })
+                .setNegativeButton(vaultText("Cancelar", "Cancel"), null).show();
     }
 
     /** One mod: its name, what it carries, when it applies (a chip: Next start, Needs a build, Built), its switch, and the bin after the switch. The switch and the bin are off while a mod is being installed (its folder is being written) */

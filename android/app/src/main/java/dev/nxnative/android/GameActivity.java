@@ -1178,6 +1178,14 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             Native.note("device " + Build.MANUFACTURER + " " + Build.MODEL + ", Android " + Build.VERSION.RELEASE + " (SDK " + Build.VERSION.SDK_INT + "), " + Build.SUPPORTED_ABIS[0]
                     + "; game " + game + "; pack " + packDir);
             if (envProblem != null) Native.note("[RED] env.txt: " + envProblem);
+            if (dev.peanuts.mods.VaultTranslation.TITLE.equalsIgnoreCase(id)) {
+                // Report the final environment (including manual overrides), not just the suggested mod list.
+                for (String key : new String[]{"DM_ROMFS_OVERLAY=", "DM_AOC_OVERLAY_1=", "DM_AOC_OVERLAY_2="}) {
+                    String actual = null;
+                    for (String kv : env) if (kv.startsWith(key)) actual = kv.substring(key.length());
+                    Native.note("[vault-localization] " + key + (actual == null || actual.isEmpty() ? "(none)" : actual));
+                }
+            }
             if (aocLine != null) Native.note(aocLine);
             for (String n : aocProblems) Native.note(n);
             for (String n : versionNotes(game, pack, id)) Native.note(n);   // PEANUTS: game versions, the pack's maker, each DLC's title ID and version (RunVersions)

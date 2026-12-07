@@ -1,0 +1,7 @@
+# Vault Native v0.1.16 — local PT-BR localization
+
+The Rev4 translation was visually validated by the tester on v0.1.15: the Commander Lilith spoiler message renders fully, normal and level-30 character creation rows appear, and earlier screenshots confirm translated intro and travel locations. This is not a complete linguistic audit.
+
+Open the game's Mods section → Game language. Import the user's Rev4 ZIP if not already installed, then choose the translation. The selector recognizes the base Coalesced_INT.bin and the DLC 2 Anemone localization files separately. It disables competing file-only localization mods, moves the selected one to the highest priority, and leaves other mods enabled. Original English disables recognized localization mods only; independent mods or manual environment overrides can still affect texts. Restart the game. The share log includes the final DM_ROMFS_OVERLAY and DM_AOC_OVERLAY_1/2 values. These indicate configuration, not proof that the guest read a specific file; DM_FS=1 can be used to trace reads.
+
+No proprietary game data or third-party translation assets are embedded or committed. The user provides the existing ZIP locally. New translation revisions can be imported without an APK rebuild. Retain original translation credits: Tribo Gamer, M.I.L. Traduções and PINHATT. No change to app package, signing configuration, saves, NUP or shader cache policy. New selector device test and full translation review remain pending.
