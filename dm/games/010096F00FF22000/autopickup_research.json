@@ -1,0 +1,89 @@
+{
+  "title_id": "010096F00FF22000",
+  "build_id": "f7c233469f20ee3f2383f3cd5bcf775a",
+  "source_sha256": "5d8ea49daa2f7e07b6b55a64f00bf965cba0575a2984d4d438d7d23fe59d79a1",
+  "nso_segment_hashes_verified": true,
+  "dynsym_entries": 94362,
+  "warning": "Static analysis only. Do not treat these as a working patch. All addresses are module-relative. No original executable is included.",
+  "functions": [
+    {
+      "symbol": "UObject::ProcessEvent",
+      "address": "0x601490",
+      "guard": "fa67bba9f85f01a9f65702a9f44f03a9"
+    },
+    {
+      "symbol": "UObject::FindFunction",
+      "address": "0x4d0760",
+      "guard": "081040f9e80400b4c2040035092540f9"
+    },
+    {
+      "symbol": "UObject::StaticFindObject",
+      "address": "0x4d9940",
+      "guard": "ff8301d1f96302a9f75b03a9f55304a9"
+    },
+    {
+      "symbol": "UObject::GetPropertyByName",
+      "address": "0x487c10",
+      "guard": "002840f99778ff17"
+    },
+    {
+      "symbol": "UObject::GlobalSetProperty",
+      "address": "0x4e2100",
+      "guard": "ff4302d1e82300fdfa2700f9f96305a9"
+    },
+    {
+      "symbol": "FName::FName(wchar_t const*, EFindName, unsigned)",
+      "address": "0x4c9630",
+      "guard": "e303022ae2031f2ae40300322901ff17"
+    },
+    {
+      "symbol": "AWillowPlayerController::Tick",
+      "address": "0x1620bd0",
+      "guard": "ff4303d1e83b00fdfb6b08a9f96309a9"
+    },
+    {
+      "symbol": "AWillowPickup::Tick",
+      "address": "0x1522310",
+      "guard": "ea0f1dfce923016df37b02a9f30300aa"
+    },
+    {
+      "symbol": "UWillowGlobals::GetWillowGlobals",
+      "address": "0x1504620",
+      "guard": "c85d01d0082941f9680000b400e140f9"
+    },
+    {
+      "symbol": "UWillowGlobals::GetGlobalsDefinition",
+      "address": "0x14b37c0",
+      "guard": "f40f1ef8f37b01a9f30300aa006440f9"
+    },
+    {
+      "symbol": "UWillowGlobals::AddPickup",
+      "address": "0x1506000",
+      "guard": "f80f1cf8f75b01a9f55302a9f37b03a9"
+    },
+    {
+      "symbol": "UWillowGlobals::RemovePickup",
+      "address": "0x1506120",
+      "guard": "ff8302d1fa2b00f9f96306a9f75b07a9"
+    }
+  ],
+  "objects": [
+    {
+      "symbol": "UObject::GObjObjects",
+      "address": "0x4014850",
+      "size": 16
+    }
+  ],
+  "candidate_pickup_array": {
+    "pointer": "0x278",
+    "count": "0x280",
+    "capacity": "0x284",
+    "basis": "AddPickup disassembly; validate against live object and array bounds before use"
+  },
+  "unresolved": [
+    "PickupPickupable is not an exported native symbol; resolve through UE3 reflection and verify UFunction parameters.",
+    "bAutomaticallyPickup absent from the scanned NSO strings; do not infer its property offset.",
+    "Resolve item classification, local controller, player interaction radius, and distance before any pickup call.",
+    "Validate guest-thread invocation and reentrancy; avoid signal-handler calls into UE3."
+  ]
+}
