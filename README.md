@@ -1,3 +1,38 @@
+# Peanuts BL2 Native
+
+**An independent, experimental Android compatibility project focused on Borderlands 2: Game of the Year Edition.**
+
+[Latest builds](https://github.com/YotiinGPT/peanuts-native/releases) · [Development branch](https://github.com/YotiinGPT/peanuts-native/tree/bl2-native) · [Build status](https://github.com/YotiinGPT/peanuts-native/actions)
+
+## Why this fork exists
+
+We started this fork to bring Borderlands 2 (Nintendo Switch update 1.0.2) and its two add-on content packages to Android using the existing Peanuts Native infrastructure, rather than starting another compatibility layer from scratch. Our goal is to retain the original Peanuts library, on-device game preparation, automatic NUP creation, update/DLC management, controller support and graphics settings while developing game-specific compatibility and performance improvements.
+
+Our initial test device is the POCO F7 (Snapdragon 8s Gen 4 / Adreno 825). Stable 30 FPS, good visual quality, a 1080p target and manageable memory usage and temperatures are development goals, not measured gameplay results.
+
+## Technical foundations and acknowledgements
+
+- [Peanuts Native](https://github.com/igawa6/peanuts-native) — igawa6 and all contributors: the immediate upstream fork, Android launcher, game library and on-device build/import pipeline.
+- [Banana Native](https://git.eden-emu.dev/moceure/BananaNative) — moceure and contributors: the Android compatibility layer on which Peanuts Native is based.
+- [nxnative](https://github.com/seedds/nxnative) — seedds and contributors: the underlying native ARM64 compatibility infrastructure, rewriting and graphics translation tools, and the original Borderlands 2 game profile used as our starting point.
+- [Eden Duo](https://github.com/igawa6/eden-duo), [nx2android](https://github.com/shirai91/nx2android), and the Eden and lsfg-vk projects — acknowledged upstream contributions to companion support, compatibility fixes and frame generation. All other upstream contributors and dependencies are credited in the original documentation below.
+- [Gearbox Software](https://www.gearboxsoftware.com/) — the original developers of Borderlands 2 and creators of its world, characters and gameplay.
+- [2K Games](https://2k.com/) and Take-Two Interactive — the original publisher and associated rights holders. See the [official Borderlands collection](https://store.2k.com/game/buy-borderlands-legendary-collection).
+
+Our work builds upon these projects; it does not replace or claim authorship of their original contributions. Thank you to the developers and communities whose work makes this experiment possible.
+
+## Current status
+
+**Alpha — not yet confirmed playable on Android.** On-device NUP creation, executable preparation and shader discovery have been exercised. The test scan produced 57,486 unique shader keys, including add-on content, and the reference-table validation passed. Vulkan translation, runtime startup, gameplay and DLC functionality still require testing. See the [BL2 development profile](https://github.com/YotiinGPT/peanuts-native/tree/bl2-native/dm/games/010096F00FF22000) for details.
+
+This is an unofficial, community-made compatibility project, not an official Android release or an endorsed product of Gearbox, 2K, Take-Two, Nintendo or the upstream projects. Borderlands and other trademarks remain the property of their respective owners. The project does not grant a license to the game. Users must supply their own lawfully obtained game files. No game executables, ROMs, firmware, keys or packaged game assets are supplied with our APK. The upstream license notices and third-party component licenses remain in effect.
+
+---
+
+## Original Peanuts Native documentation
+
+The following documentation and contributor credits are retained from upstream. The upstream supported-game list and upstream release links describe Peanuts Native itself, not a guarantee of compatibility in this experimental fork.
+
 <h1 align="center">Peanuts Native</h1>
 
 <p align="center">
