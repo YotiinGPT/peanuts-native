@@ -634,3 +634,6 @@ Screen-touch test: tap the screen icon at the top to switch between direct game 
 FPS Mobile layout	Layout FPS Mobile
 Two-thumb layout with independent button editing. Turn off to return to Classic.	Layout para dois polegares com edição individual de botões. Desative para voltar ao clássico.
 Drag the free right half to aim. FPS Mobile uses Classic geometry if swipe camera is off or the screen is narrow.	Deslize na área livre à direita para mirar. O FPS Mobile usa o layout clássico se a mira por deslize estiver desligada ou a tela for estreita.
+Startup	Inicialização
+Skip intro videos	Pular vídeos de introdução
+Experimental: skip startup movies at the next start. Does not replace video files.	Experimental: pula vídeos de inicialização na próxima abertura. Não substitui arquivos de vídeo.

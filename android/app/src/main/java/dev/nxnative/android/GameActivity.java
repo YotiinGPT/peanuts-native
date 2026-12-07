@@ -1138,6 +1138,10 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
                 // Native language and bundled localization are controlled by Game options, not external mod ZIPs.
                 quietNotes.add("[vault-localization] " + VaultBuiltinLanguage.apply(this, env));
             }
+            if (VaultBuiltinLanguage.applies(id) && Prefs.vaultSkipIntro(this, id)) {
+                VaultStartupArgs.addSkip(env);
+                quietNotes.add("[vault-mods] Skip intro videos: -NoStartupMovies requested; Switch engine behavior experimental");
+            }
             dev.peanuts.build.ShaderCapture.environment(this, env);   // PEANUTS: isolated silent capture, after user overrides
             for (String k : Readiness.unknownSwitches(user, KNOWN_SWITCHES)) unknownNotes.add(Readiness.unknownLine(k, switchFrom(k, files, id), KNOWN_SWITCHES));
             boolean stretch = false;

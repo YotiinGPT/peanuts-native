@@ -218,6 +218,12 @@ final class GameSettings {
         if (!aspects(prof).isEmpty())   // a profile with a native aspect mod (game.tsv variant rows labelled w:h)
             picture.add(new Ui.Setting(a, "🔳", "Aspect ratio", v -> aspect(a, g, again)).value(aspectLabel(a, id)).chevron(a));
 
+        if (VaultBuiltinLanguage.applies(id)) {
+            picture.add(new Ui.Setting(a, "⏩", "Skip intro videos", null)
+                    .toggle(a, Prefs.vaultSkipIntro(a, id), (b, on) -> Prefs.vaultSkipIntro(a, id, on))
+                    .note("Experimental: skip startup movies at the next start. Does not replace video files."));
+        }
+
         // ---- Speed ----
         Ui.Setting cap = speed.add(track(recRows, Recommend.FPS_CAP, new Ui.Setting(a, "⏱️", "Frame rate cap", v -> cap(a, g, again)).value(capLabel(a, id)).chevron(a)));
         if (Prefs.limited(id) && Prefs.presentOnly(id)) { cap.badge("Experimental"); speed.info += " " + Prefs.PRESENT_ONLY_NOTE; }
