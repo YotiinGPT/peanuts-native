@@ -105,3 +105,39 @@ jobs:
           path: android/app/out/*.apk
           if-no-files-found: error
           retention-days: 7
+
+  publish:
+    name: Publish full BL2 alpha to Releases
+    needs: apk
+    if: github.ref == 'refs/heads/bl2-native' && inputs.bl2_only != true
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Peanuts-BL2-experimental-${{ github.run_id }}
+          path: release-apk
+      - name: Publish APK as a GitHub prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mapfile -t apks < <(find release-apk -type f -name '*.apk')
+          if [ "${#apks[@]}" -ne 1 ]; then
+            echo "Expected one APK, found ${#apks[@]}"
+            exit 1
+          fi
+          tag="bl2-v0.1.1-alpha-build.${GITHUB_RUN_NUMBER}"
+          asset="Peanuts-BL2-v0.1.1-alpha-build-${GITHUB_RUN_NUMBER}.apk"
+          cp "${apks[0]}" "$asset"
+          sha256sum "$asset" > "$asset.sha256"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$asset" "$asset.sha256" --clobber
+          else
+            gh release create "$tag" "$asset" "$asset.sha256" \
+              --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title "Peanuts BL2 v0.1.1 Alpha — build $GITHUB_RUN_NUMBER" \
+              --notes "Experimental full Peanuts library plus Borderlands 2 (1.0.2). Includes the native on-device importer and UE3/DLC shader discovery fixes. BL2 shader reference tables and gameplay are not yet validated. No game files or keys included. Source and build: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          fi
