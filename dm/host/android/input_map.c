@@ -211,10 +211,11 @@ int nxin_touch_event(nxin_touch *t, int action, int id, float x, float y) {
         return r;
     }
     if (action == AM_LOOK_IDLE) {
-        for (int i = 0; i < t->np; i++) if (t->p[i].ctl == -3) {
-            t->sx[1] = t->sy[1] = 0; return 1;
-        }
-        return 0;
+        // A delayed idle callback may only clear its own camera finger.
+        if (k < 0 || t->p[k].ctl != -3) return 0;
+        if (t->sx[1] == 0 && t->sy[1] == 0) return 0;
+        t->sx[1] = t->sy[1] = 0;
+        return 1;
     }
     if (action == AM_LOOK_RATE) {
         if (k < 0 || t->p[k].ctl != -3 || !t->enabled) return 0;
@@ -248,7 +249,10 @@ int nxin_touch_event(nxin_touch *t, int action, int id, float x, float y) {
             p->ctl = -3; t->sx[1] = t->sy[1] = 0; return 1;
         }
         if (p->ctl >= 0) { for (int i = 0; i < t->np - 1; i++) if (t->p[i].ctl == p->ctl) { p->ctl = -2; return 0; } drive(t, p); return 1; }   // a control has one pointer
-        if (!in_game(t, x, y)) { p->ctl = -2; return 0; }
+        // Gameplay swipe mode is exclusively virtual controller input.
+        // Do not leak an unclaimed left-side finger to the guest touchscreen.
+        // The original touch path remains available with look mode off.
+        if ((t->enabled && t->look_gain > 0) || !in_game(t, x, y)) { p->ctl = -2; return 0; }
         p->ctl = -1;
         uint32_t used = 0; for (int i = 0; i < t->np - 1; i++) if (t->p[i].ctl == -1) used |= 1u << t->p[i].slot;
         for (int s = 0; s < 16; s++) if (!(used & 1u << s)) { p->slot = s; break; }   // the lowest free finger slot
