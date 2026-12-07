@@ -18,3 +18,14 @@ static inline void vksf_nearest(samp_par *p) {
     p->magf = NVN_MAG_FILTER_NEAREST;
     p->aniso = 1;
 }
+
+// Only already-linear trilinear repeating ordinary samplers with a real LOD range.
+// Caller checks the paired sRGB format and device capability.
+static inline int vksf_vault_eligible(const samp_par *p) {
+    return p->minf == NVN_MIN_FILTER_LINEAR_MIPMAP_LINEAR &&
+        p->magf == NVN_MAG_FILTER_LINEAR && p->aniso >= 0.0f && p->aniso <= 1.0f &&
+        p->ws == NVN_WRAP_MODE_REPEAT && p->wt == NVN_WRAP_MODE_REPEAT &&
+        p->cmp_mode == NVN_COMPARE_MODE_NONE &&
+        p->reduction == NVN_SAMPLER_REDUCTION_AVERAGE &&
+        p->lod_max > p->lod_min + 1.0f;
+}

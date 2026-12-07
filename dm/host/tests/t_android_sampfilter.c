@@ -28,6 +28,17 @@ int main(void) {
     guest.cmp_mode = NVN_COMPARE_MODE_NONE; guest.minf = NVN_MIN_FILTER_LINEAR; guest.aniso = 8;
     vksf_nearest(&guest);
     assert(guest.minf == NVN_MIN_FILTER_NEAREST && guest.aniso == 1 && !vksf_required(&guest, 1));   // no mip levels introduced
+    samp_par color = {.minf=NVN_MIN_FILTER_LINEAR_MIPMAP_LINEAR, .magf=NVN_MAG_FILTER_LINEAR,
+        .ws=NVN_WRAP_MODE_REPEAT,.wt=NVN_WRAP_MODE_REPEAT,.aniso=1,.lod_max=8,
+        .cmp_mode=NVN_COMPARE_MODE_NONE,.reduction=NVN_SAMPLER_REDUCTION_AVERAGE};
+    assert(vksf_vault_eligible(&color));
+    samp_par q=color; q.aniso=4; assert(!vksf_vault_eligible(&q));
+    q=color; q.lod_max=1; assert(!vksf_vault_eligible(&q));
+    q=color; q.cmp_mode=NVN_COMPARE_MODE_COMPARE_R_TO_TEXTURE; assert(!vksf_vault_eligible(&q));
+    q=color; q.reduction=NVN_SAMPLER_REDUCTION_MIN; assert(!vksf_vault_eligible(&q));
+    q=color; q.minf=NVN_MIN_FILTER_LINEAR_MIPMAP_NEAREST; assert(!vksf_vault_eligible(&q));
+    q=color; q.magf=NVN_MAG_FILTER_NEAREST; assert(!vksf_vault_eligible(&q));
+    q=color; q.ws=NVN_WRAP_MODE_CLAMP_TO_EDGE; assert(!vksf_vault_eligible(&q));
     puts("t_android_sampfilter: ok");
     return 0;
 }

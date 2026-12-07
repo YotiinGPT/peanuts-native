@@ -3382,7 +3382,7 @@ static uint8_t *g_sdflag;
 static VkDescriptorSetLayout g_dsl; static VkDescriptorPool g_dpool; static VkDescriptorSet g_set;
 static uint32_t g_ntex_slots, g_nsamp_slots, g_nimg_slots;
 typedef struct { samp_par p; VkSampler s; } samp_ent; static samp_ent *g_samp; static int g_nsamp;
-static VkSampler (*g_sres)[2]; static int g_nsres;   // PEANUTS: registered sampler and its nearest-only variant, found once per registration
+static VkSampler (*g_sres)[3]; static int g_nsres;   // PEANUTS: registered sampler, nearest fallback and optional enhanced variant
 static VkImageView g_null_view;
 
 // ---------- Texture pool reads (DM_VK_POOL_FB) ----------
@@ -3617,7 +3617,7 @@ void mtl_reg_samp(int id, const samp_par *p) {
     if (id < 0 || id >= 4096 * 8) return;   // PEANUTS(upstream-candidate): 32,768 sampler IDs, every pool's span (bindless_init_once)
     pthread_mutex_lock(&g_tmu);
     if (id >= g_nsreg) { int n = g_nsreg ? g_nsreg : 256; while (n <= id) n *= 2; g_sreg = realloc(g_sreg, (size_t)n * sizeof *g_sreg); memset(g_sreg + g_nsreg, 0, (size_t)(n - g_nsreg) * sizeof *g_sreg); g_nsreg = n; }
-    if (id < g_nsres) memset(g_sres[id], 0, sizeof g_sres[id]);   // PEANUTS: invalidate both variants
+    if (id < g_nsres) memset(g_sres[id], 0, sizeof g_sres[id]);   // PEANUTS: invalidate all variants
     g_sreg[id] = *p; dirty(&g_sdirty, &g_nsd, &g_sdcap, &g_sdflag, 4096 * 8, id);
     // PEANUTS: DM_VK_SAMP_LOG=1 (diagnostic, live): every sampler registration (ID with its pool's base, NVN wrap modes, filters, lod range), to tell a slot the game registers again from one it never changes
     if (VKA_ENV("DM_VK_SAMP_LOG", 0)) VLOG("sampler registered: ID %d wrap %d,%d,%d filter min %d mag %d lod %g..%g aniso %g compare %d", id, p->ws, p->wt, p->wr, p->minf, p->magf, p->lod_min, p->lod_max, p->aniso, p->cmp_mode);
@@ -4511,6 +4511,32 @@ int vka_tex_id_pending(int id) {
 // FILTER_LINEAR for ordinary non-comparison sampling (04553/04770), or FILTER_MINMAX for min/max reduction (09598/09599). Comparison filtering is independent.
 // Unpaired samplers, including the separate bindless pool, retain their guest state. One sampler ID can still filter other views in the very same draw.
 _Static_assert(VKSF_LINEAR == VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT && VKSF_MINMAX == VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_MINMAX_BIT, "vka_sampfilter.h feature bits");
+// Vault: opt-in, restart-only; cache capability under g_tmu.
+// No extra work on combined-descriptor memo hits.
+static int vault_filter_enabled(void) {
+    static int enabled = -1;
+    if (enabled < 0) {
+        const char *opt = getenv("DM_VAULT_TEXTURE_FILTER");
+        enabled = 0;
+        if (opt && !strcmp(opt, "1")) {
+            VkPhysicalDeviceFeatures pf;
+            vk.vkGetPhysicalDeviceFeatures(V.pd, &pf);
+            enabled = pf.samplerAnisotropy && V.props.limits.maxSamplerAnisotropy >= 2.0f;
+            VLOG("[vault-visual] selective 2x texture filtering %s", enabled ? "enabled" : "unsupported; original");
+        }
+    }
+    return enabled;
+}
+static int vault_filter_color(VkFormat fmt) {
+    switch (fmt) {
+    case VK_FORMAT_BC1_RGB_SRGB_BLOCK:
+    case VK_FORMAT_BC1_RGBA_SRGB_BLOCK:
+    case VK_FORMAT_BC2_SRGB_BLOCK:
+    case VK_FORMAT_BC3_SRGB_BLOCK:
+    case VK_FORMAT_BC7_SRGB_BLOCK: return 1;
+    default: return 0;
+    }
+}
 VkSampler vka_samp_id_rec(int id, VkFormat fmt) {
     if (id <= 0 || id >= 4096 * 8) return VK_NULL_HANDLE;   // PEANUTS(upstream-candidate): 32,768 sampler IDs, every pool's span (bindless_init_once)
     static struct { int id; uint32_t ver; VkFormat fmt; VkSampler s; } memo[2048];   // PEANUTS(upstream-candidate)
@@ -4525,14 +4551,22 @@ VkSampler vka_samp_id_rec(int id, VkFormat fmt) {
         const samp_par *p = &g_sreg[id];   // PEANUTS: sampler chosen by the view format
         unsigned required = fmt == VK_FORMAT_UNDEFINED ? 0 : vksf_required(p, V.minmax);
         int nearest = required && !(feats(fmt) & required);
-        if (!(s = g_sres[id][nearest])) {
+        int enhanced = !nearest && vault_filter_enabled() && vault_filter_color(fmt) && vksf_vault_eligible(p);
+        int variant = nearest ? 1 : enhanced ? 2 : 0;
+        if (!(s = g_sres[id][variant])) {
             if (nearest) {
                 samp_par n = *p;
                 vksf_nearest(&n);
                 s = sampler_of(&n);
                 static unsigned notes; if (s && notes < 8) { notes++; VLOG("sampler ID %d: VkFormat %d does not support its filter (min %u, mag %u); nearest sampling for this view", id, fmt, p->minf, p->magf); }
+            } else if (enhanced) {
+                samp_par n = *p;
+                n.aniso = 2.0f;
+                s = sampler_of(&n);
+                if (!s) s = sampler_of(p);
+                else { static unsigned notes; if (notes < 8) { notes++; VLOG("[vault-visual] 2x sampler ID %d, VkFormat %d", id, fmt); } }
             } else s = sampler_of(p);
-            g_sres[id][nearest] = s;
+            g_sres[id][variant] = s;
         }
     }
     pthread_mutex_unlock(&g_tmu);
@@ -4577,7 +4611,7 @@ void vka_samp_peek(int id, char *out, size_t n) {
     pthread_mutex_lock(&g_tmu);
     if (id > 0 && id < g_nsreg) { const samp_par *p = &g_sreg[id];
         snprintf(out, n, "wrap %d,%d,%d filter min %d mag %d lod %g..%g bias %g aniso %g border %g,%g,%g,%g version %u cached %s", p->ws, p->wt, p->wr, p->minf, p->magf, p->lod_min, p->lod_max, p->lod_bias, p->aniso,
-                 p->border[0], p->border[1], p->border[2], p->border[3], g_sver ? (unsigned)g_sver[id] : 0u, id < g_nsres && (g_sres[id][0] || g_sres[id][1]) ? "yes" : "no"); }   // PEANUTS
+                 p->border[0], p->border[1], p->border[2], p->border[3], g_sver ? (unsigned)g_sver[id] : 0u, id < g_nsres && (g_sres[id][0] || g_sres[id][1] || g_sres[id][2]) ? "yes" : "no"); }   // PEANUTS
     else snprintf(out, n, "sampler ID %d not registered (default clamp sampler)", id);
     pthread_mutex_unlock(&g_tmu);
 }

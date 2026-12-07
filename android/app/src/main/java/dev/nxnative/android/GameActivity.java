@@ -1139,6 +1139,11 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
                 quietNotes.add("[vault-localization] " + VaultBuiltinLanguage.apply(this, env));
             }
             if (VaultBuiltinLanguage.applies(id)) {
+                env.removeIf(kv -> kv.startsWith("DM_VAULT_TEXTURE_FILTER="));
+                if (Prefs.vaultTextureFilter(this, id)) {
+                    env.add("DM_VAULT_TEXTURE_FILTER=1");
+                    quietNotes.add("[vault-visual] selective 2x texture filtering requested");
+                }
                 env.removeIf(kv -> kv.startsWith("DM_VAULT_SKIP_INTRO="));
                 if (Prefs.vaultSkipIntro(this, id)) {
                     env.add("DM_VAULT_SKIP_INTRO=1");

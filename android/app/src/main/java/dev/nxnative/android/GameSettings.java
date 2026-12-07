@@ -219,6 +219,9 @@ final class GameSettings {
             picture.add(new Ui.Setting(a, "🔳", "Aspect ratio", v -> aspect(a, g, again)).value(aspectLabel(a, id)).chevron(a));
 
         if (VaultBuiltinLanguage.applies(id)) {
+            picture.add(new Ui.Setting(a, "✨", "Enhanced texture filtering", null)
+                    .toggle(a, Prefs.vaultTextureFilter(a, id), (b, on) -> Prefs.vaultTextureFilter(a, id, on))
+                    .note("Experimental: selective 2x anisotropic filtering. Same textures and resolution. Restart to apply."));
             picture.add(new Ui.Setting(a, "⏩", "Skip intro videos", null)
                     .toggle(a, Prefs.vaultSkipIntro(a, id), (b, on) -> Prefs.vaultSkipIntro(a, id, on))
                     .note("Experimental: bypass the startup movie sequence at the next start. Does not replace video files."));
