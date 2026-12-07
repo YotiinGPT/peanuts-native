@@ -47,7 +47,7 @@ final class TouchControls extends View {
     private int mode = MODE_AUTO;   // the "On-screen controls" setting (setMode)
     private float opacity, scale;
     private boolean haptics;
-    private boolean swipeLook, mobileHud, directMenuTouch;
+    private boolean swipeLook, mobileHud, directMenuTouch, fpsPreset, fpsGeometry;
     private int menuTouchId = -1;
     private float lookGain;
     private static final int LOOK_MODE = 100, LOOK_IDLE = 101, LOOK_RATE = 102;
@@ -71,7 +71,7 @@ final class TouchControls extends View {
     // The user's layout, one per screen shape (prof: the view's size in steps of 40 units, so a foldable's two screens keep one each): each group (the left stick with L3,
     // the D-pad, the face buttons, the right stick with R3, the left and the right shoulders with − / +) moved by (gdx, gdy) units and scaled by gsc around its centre,
     // and where the picture sits in the free space (placeX, placeY: 0 left / top, 0.5 centred, 1 right / bottom; nxhost_picture_place)
-    private static final int GROUPS = 6;
+    private static final int GROUPS = MAX;
     private static final String[] GROUP_NAME = {"left stick", "D-pad", "A B X Y", "right stick", "ZL L −", "ZR R +"};
     private String prof;
     private final float[] gdx = new float[GROUPS], gdy = new float[GROUPS], gsc = new float[GROUPS];
@@ -112,7 +112,8 @@ final class TouchControls extends View {
         opacity = prefs().getFloat("opacity", 0.6f);
         scale = prefs().getFloat("scale", 1f);
         haptics = prefs().getBoolean("haptics", true);
-        swipeLook = dev.peanuts.ui.VaultStyle.active() && prefs().getBoolean("swipe_look", false);
+        fpsPreset = dev.peanuts.ui.VaultStyle.active() && prefs().getBoolean("fps_preset", true);
+        swipeLook = dev.peanuts.ui.VaultStyle.active() && prefs().getBoolean("swipe_look", fpsPreset);
         lookGain = Math.max(0.25f, Math.min(12f, prefs().getFloat("look_gain", 1f)));
         mobileHud = dev.peanuts.ui.VaultStyle.active() && prefs().getBoolean("mobile_hud", true);
         shown = prefs().getBoolean("shown", true);
@@ -206,7 +207,8 @@ final class TouchControls extends View {
         if (w <= 0 || h <= 0) return;
         float dp = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 1, getResources().getDisplayMetrics()), u = unit();
         String key = Math.round(w / u / 40) + "x" + Math.round(h / u / 40);
-        if (!key.equals(prof)) { prof = key; load(); }   // a new screen shape (a fold, an unfold): its own layout
+        boolean nextFps = fpsPreset && swipeLook && VaultFpsLayout.supported(w,h);
+        if (!key.equals(prof) || nextFps != fpsGeometry) { fpsGeometry = nextFps; prof = key; load(); }   // a new screen shape (a fold, an unfold): its own layout
         float[] p = PictureFit.rect(w, h, placeX, placeY, stretch, pictureSize, aspect);
         picX = p[0]; picY = p[1]; picW = p[2]; picH = p[3];
         if (input) { Native.picturePlace(placeX, placeY); Native.touchLayout(w, h, picX, picY, picW, picH); }
@@ -218,6 +220,9 @@ final class TouchControls extends View {
         float bar = picX * w;   // the width of each letterbox bar
         float rStick = 60 * d, rRight = 54 * d, rPad = 50 * d, rFace = 25 * d, rSh = 25 * d, rSmall = 17 * d, rClick = 17 * d, off = 1.65f * rFace;
         n = 0;
+        if (fpsGeometry) {
+            buildFpsLayout(w,h);
+        } else {
         // Shoulders in the band's top corners, ZL / ZR outside, L / R inside, minus / plus next to them
         float shY = y0 + m + 0.7f * rSh;
         add(BUTTON, ZL, 0, SHAPE_SHOULDER, m + rSh, shY, rSh, "ZL");
@@ -252,6 +257,7 @@ final class TouchControls extends View {
                     float move = (float) Math.sqrt(Math.max(0, need * need - dy * dy)) - Math.abs(dx);
                     cx[j] += cx[j] < w / 2f ? move : -move;
                 }
+        }
         groups(w, h, u);
         tr = 10 * u; tx = w / 2f; ty = m + tr;   // small and faint (onDraw); its touch area is larger (onToggle)
         // The host's units: centres normalized to the view, radii in units of its height; a stick's grab ring is its own (input_map.c)
@@ -270,8 +276,24 @@ final class TouchControls extends View {
         apply();
     }
 
+    private void buildFpsLayout(int w,int h) {
+        float[][] a=VaultFpsLayout.positions(w,h,scale);
+        long[] map={0,UP|DOWN|LEFT|RIGHT,LS,L,ZR,ZL,Y,B,A,X,RS,R,MINUS,PLUS};
+        for(int i=0;i<a.length;i++) {
+            int k=i==0?STICK:i==1?DPAD:BUTTON;
+            add(k,map[i],0,SHAPE_ROUND,a[i][0],a[i][1],a[i][2],k==BUTTON?VaultFpsLayout.KEYS[i]:"");
+        }
+    }
+
+    private String groupKey(int g) { return (fpsGeometry ? "fps_group" : "group") + g + "@" + prof; }
+    private String groupName(int g) {
+        if (fpsGeometry) return g < VaultFpsLayout.KEYS.length ? VaultFpsLayout.KEYS[g] : "";
+        return g < GROUP_NAME.length ? GROUP_NAME[g] : "";
+    }
+
     // ---- The user's layout: groups moved and scaled, the picture placed, kept per screen shape ----
     private int groupOf(int i) {
+        if (fpsGeometry) return i; // each action moves and scales independently
         long b = buttons[i];
         if (kind[i] == STICK) return stick[i] == 0 ? 0 : 3;
         if (kind[i] == DPAD) return 1;
@@ -309,7 +331,7 @@ final class TouchControls extends View {
     private void load() {
         button = toggleButton(getContext());
         for (int g = 0; g < GROUPS; g++) {
-            String[] v = prefs().getString("group" + g + "@" + prof, "0 0 1").split(" ");
+            String[] v = prefs().getString(groupKey(g), "0 0 1").split(" ");
             try { gdx[g] = Float.parseFloat(v[0]); gdy[g] = Float.parseFloat(v[1]); gsc[g] = Float.parseFloat(v[2]); }
             catch (RuntimeException e) { gdx[g] = 0; gdy[g] = 0; gsc[g] = 1; }
         }
@@ -319,7 +341,7 @@ final class TouchControls extends View {
 
     private void saveLayout() {
         SharedPreferences.Editor e = prefs().edit();
-        for (int g = 0; g < GROUPS; g++) e.putString("group" + g + "@" + prof, gdx[g] + " " + gdy[g] + " " + gsc[g]);
+        for (int g = 0; g < GROUPS; g++) e.putString(groupKey(g), gdx[g] + " " + gdy[g] + " " + gsc[g]);
         e.putString("picture@" + prof, placeX + " " + placeY).commit();   // commit: the game process may end right after (Stop)
     }
 
@@ -389,8 +411,14 @@ final class TouchControls extends View {
                 for (int k = 0; k < tool.length; k++) if (tool[k] != null && tool[k].contains(x, y)) { toolTap(k); return true; }
                 dragG = -1;
                 float pad = 10 * unit();
-                for (int g = 0; g < GROUPS; g++)
-                    if (gbox[g] != null && x >= gbox[g].left - pad && x <= gbox[g].right + pad && y >= gbox[g].top - pad && y <= gbox[g].bottom + pad) { dragG = g; break; }
+                float nearest=Float.MAX_VALUE;
+                for (int g=0;g<GROUPS;g++) {
+                    RectF b=gbox[g];
+                    if (b==null || x<b.left-pad || x>b.right+pad || y<b.top-pad || y>b.bottom+pad) continue;
+                    float dist=(float)Math.hypot(x-b.centerX(),y-b.centerY());
+                    if (!fpsGeometry) { dragG=g; break; }
+                    if (dist<nearest) { nearest=dist; dragG=g; }
+                }
                 if (dragG < 0 && x >= picX * getWidth() && x <= (picX + picW) * getWidth() && y >= picY * getHeight() && y <= (picY + picH) * getHeight()) dragG = GROUPS;
                 dragId = id; lastX = x; lastY = y;
                 invalidate();
@@ -614,8 +642,8 @@ final class TouchControls extends View {
         for (int i = 0; i < n; i++) {
             if (!editing && swipeLook && !directMenuTouch && kind[i] == STICK && stick[i] == 1) continue;
             boolean held = pressed[i] != 0;
-            fill.setColor(held ? Color.argb(alpha(0.55f), 255, 255, 255) : Color.argb(alpha(0.35f), 0, 0, 0));
-            line.setColor(Color.argb(alpha(0.9f), 255, 255, 255));
+            fill.setColor(fpsGeometry ? (held ? Color.argb(alpha(.85f),242,209,61) : Color.argb(alpha(.40f),12,35,52)) : (held ? Color.argb(alpha(.55f),255,255,255) : Color.argb(alpha(.35f),0,0,0)));
+            line.setColor(fpsGeometry ? (held ? Color.argb(alpha(1f),255,220,75) : Color.argb(alpha(.95f),129,206,245)) : Color.argb(alpha(.9f),255,255,255));
             if (kind[i] == STICK) drawStick(c, i);
             else if (kind[i] == DPAD) drawDpad(c, i);
             else {
@@ -629,10 +657,12 @@ final class TouchControls extends View {
                 }
                 text.setColor(held ? Color.argb(alpha(1f), 0, 0, 0) : Color.argb(alpha(1f), 255, 255, 255));
                 text.setTextSize(r[i] * (label[i].length() > 1 ? 0.72f : 0.95f));
-                if (mobileHud && VaultHudIcons.draw(c,line,label[i],cx[i],cy[i]-.13f*r[i],r[i]*.83f,text.getColor())) {
+                if (mobileHud && VaultHudIcons.draw(c,line,label[i],cx[i],cy[i]-(fpsGeometry?0f:.13f*r[i]),r[i]*(fpsGeometry?.92f:.83f),text.getColor())) {
                     // Small original key hint: the console menus still say A/B/X/Y.
-                    text.setTextSize(r[i]*.31f);
-                    c.drawText(label[i],cx[i],cy[i]+r[i]*.65f,text);
+                    if (!fpsGeometry) {
+                        text.setTextSize(r[i]*.31f);
+                        c.drawText(label[i],cx[i],cy[i]+r[i]*.65f,text);
+                    }
                 } else c.drawText(label[i], cx[i], cy[i] - (text.descent() + text.ascent()) / 2, text);
             }
         }
@@ -668,7 +698,7 @@ final class TouchControls extends View {
         }
         text.setTextSize(13 * u);
         text.setColor(Color.argb(230, 255, 255, 255));
-        String hint = dragG >= 0 && dragG < GROUPS ? GROUP_NAME[dragG] + ": drag to move, a second finger to resize (" + Math.round(gsc[dragG] * 100) + " %)"
+        String hint = dragG >= 0 && dragG < GROUPS ? groupName(dragG) + ": drag to move, a second finger to resize (" + Math.round(gsc[dragG] * 100) + " %)"
                 : dragG == GROUPS ? "picture: drag into the black bars" : "Drag a control or the picture; pinch a control to resize it";
         c.drawText(hint, w / 2f, y + bh + 22 * u, text);
     }
@@ -676,7 +706,7 @@ final class TouchControls extends View {
     private void drawStick(Canvas c, int i) {
         float sx = sticks[2 * stick[i]], sy = sticks[2 * stick[i] + 1];
         boolean held = sx != 0 || sy != 0;
-        fill.setColor(Color.argb(alpha(0.25f), 0, 0, 0));
+        fill.setColor(fpsGeometry ? Color.argb(alpha(.30f),12,35,52) : Color.argb(alpha(.25f),0,0,0));
         c.drawCircle(cx[i], cy[i], r[i], fill);
         c.drawCircle(cx[i], cy[i], r[i], line);
         float k = r[i] * 0.55f, kx = cx[i] + sx * k, ky = cy[i] - sy * k;
@@ -725,6 +755,15 @@ final class TouchControls extends View {
             look.setText("Swipe camera");
             look.setChecked(swipeLook);
             dev.peanuts.ui.VaultLocale.localize(look);
+            CheckBox fps = new CheckBox(ctx);
+            fps.setText("FPS Mobile layout");
+            fps.setChecked(fpsPreset);
+            dev.peanuts.ui.VaultLocale.localize(fps);
+            box.addView(fps);
+            TextView presetHint = new TextView(ctx);
+            presetHint.setText("Two-thumb layout with independent button editing. Turn off to return to Classic.");
+            dev.peanuts.ui.VaultLocale.localize(presetHint);
+            box.addView(presetHint);
             box.addView(look);
             TextView sensitivity = new TextView(ctx);
             SeekBar gain = new SeekBar(ctx);
@@ -739,7 +778,14 @@ final class TouchControls extends View {
                 swipeLook = on;
                 prefs().edit().putBoolean("swipe_look", on).commit();
                 sensitivity.setEnabled(on); gain.setEnabled(on);
-                apply();
+                relayout();
+            });
+            fps.setOnCheckedChangeListener((b,on) -> {
+                releaseTouches();
+                fpsPreset=on;
+                prefs().edit().putBoolean("fps_preset",on).commit();
+                if (on && !swipeLook) look.setChecked(true);
+                relayout();
             });
             gain.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
                 @Override public void onProgressChanged(SeekBar bar, int value, boolean user) {
@@ -751,7 +797,7 @@ final class TouchControls extends View {
                 @Override public void onStopTrackingTouch(SeekBar bar) { prefs().edit().putFloat("look_gain", lookGain).commit(); }
             });
             TextView hint = new TextView(ctx);
-            hint.setText("Drag the free right half to aim. Buttons and movement still work.");
+            hint.setText("Drag the free right half to aim. FPS Mobile uses Classic geometry if swipe camera is off or the screen is narrow.");
             dev.peanuts.ui.VaultLocale.localize(hint);
             box.addView(hint);
             CheckBox icons = new CheckBox(ctx);
