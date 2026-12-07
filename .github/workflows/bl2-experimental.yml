@@ -6,7 +6,6 @@ on:
     paths-ignore:
       - "docs/vault-release-notes/**"
       - ".github/workflows/vault-release-notes.yml"
-      - ".github/workflows/bl2-experimental.yml"
   workflow_dispatch:
 
 permissions:
