@@ -1,0 +1,72 @@
+{
+  "status": "static analysis; no active runtime integration",
+  "build_id": "f7c233469f20ee3f2383f3cd5bcf775a",
+  "nso_sha256": "5d8ea49daa2f7e07b6b55a64f00bf965cba0575a2984d4d438d7d23fe59d79a1",
+  "targets": [
+    "GD_FastTravelStations.Wilhelm",
+    "GD_FastTravelStations.Zone2.Cliffs_Boss",
+    "GD_FastTravelStations.Zone3.Volcano_Boss_A",
+    "GD_FastTravelStations.Zone1.DamTop",
+    "GD_Orchid_FastTravel.TopOfSpire",
+    "GD_Sage_FastTravel.HyperionShip",
+    "GD_Anemone_FastTravel.Helios_OneWay",
+    "GD_Anemone_FastTravel.ResearchCenter_OneWay",
+    "GD_Anemone_FastTravel.SandWorm_OneWay"
+  ],
+  "functions": [
+    {
+      "name": "UObject::StaticFindObject",
+      "offset": "0x4d9940",
+      "size": "0x22c",
+      "sha256": "1d6fcbb380d766a5ab9787f03bba68c9e94c1011562132d544b44a9e3baa30e0"
+    },
+    {
+      "name": "UObject::FindObjectField",
+      "offset": "0x4e0620",
+      "size": "0x1f8",
+      "sha256": "b544417086c992af0c72b32bc507c4b8ad1365f7465ab0a77be1f394dc963147"
+    },
+    {
+      "name": "UBoolProperty::SetPropertyValue",
+      "offset": "0x4f8660",
+      "size": "0x38",
+      "sha256": "c3daf9c50d0e32affa0b881a53b6d8b40c7ae1b507c579acfe2ccf7c497f3706"
+    },
+    {
+      "name": "UFastTravelStationGFxMovie::BuildLocationData",
+      "offset": "0x136e190",
+      "size": "0x3208",
+      "sha256": "36ceaeb317612b57f96ae2ae0fdd5547a4d0f3e20a4abea1afcb614c85fa005d"
+    },
+    {
+      "name": "UFastTravelStationsLookup::InitializeFastTravelStationList",
+      "offset": "0x1431980",
+      "size": "0x6ec",
+      "sha256": "7e4457ba0a28fe3caae1e55dc61acd89a9a19fa1081b35a6a73ced1332d4e66b"
+    },
+    {
+      "name": "UWillowGlobals::AddToMasterFastTravelStationList",
+      "offset": "0x15050c0",
+      "size": "0x19c",
+      "sha256": "81aae9da431918b75cce711e757b8e528830c400e661655e6f8ed365d0c28f99"
+    },
+    {
+      "name": "UWillowGlobals::InvalidateMasterFastTravelStationList",
+      "offset": "0x1505030",
+      "size": "0x8",
+      "sha256": "c7b5e110f6c6dcf314f1c71921417d129e1beccc0ee47ab56b2ab98c5b82e46a"
+    },
+    {
+      "name": "AWillowGameInfo::TravelToFastTravelStation",
+      "offset": "0x1789610",
+      "size": "0x64",
+      "sha256": "256c4a6dd4558be208e9d09b610cce522254850d1a3d1773096258ad9787f5d7"
+    },
+    {
+      "name": "WillowNativeCheats::ProcessConsoleCommand",
+      "offset": "0x158ec60",
+      "size": "0x8",
+      "sha256": "2b59db05426e0f313d72b30f3398c65721de2562a59dc46ceeba224f98d0b876"
+    }
+  ]
+}
