@@ -836,7 +836,7 @@ final class GameSettings {
             @Override public boolean areAllItemsEnabled() { return false; }
             @Override public boolean isEnabled(int position) { return enabled[position]; }
             @Override public View getView(int position, View convert, ViewGroup parent) {
-                View v = super.getView(position, convert, parent); v.setEnabled(enabled[position]); v.setAlpha(enabled[position] ? 1f : 0.4f); return v;
+                View v = super.getView(position, convert, parent); if (v instanceof android.widget.TextView) dev.peanuts.ui.VaultLocale.localize((android.widget.TextView) v); v.setEnabled(enabled[position]); v.setAlpha(enabled[position] ? 1f : 0.4f); return v;
             }
         };
     }
