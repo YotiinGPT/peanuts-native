@@ -6,6 +6,14 @@ Experimental Android bring-up for Peanuts Native. The profile is adapted from [n
 
 The supplied NSO headers match the upstream main and sdk build identifiers. The game uses ARM64, Unreal Engine 3, SDK 9.3.0 and NVN. Keep the base game, update and add-on content outside the repository. Add-on content IDs observed: 010096F00FF23001 and 010096F00FF23002; gameplay and mounting remain untested.
 
+## Fork build and import behavior
+
+The experimental GitHub Actions build includes the entire upstream Peanuts game list plus this profile by default. Its optional BL2-only build is for debugging; both use the original Peanuts launcher, native importer, bundled kits and native preparation engine with the separate Android application ID `dev.nxnative.android.peanutsbl2`.
+
+On the device, use the original library and game page to select the base game, update 1.0.2 and both add-ons, then Build. With Settings > Library > Space > Load NSP / XCI directly disabled (the upstream default), BuildService.stepImport writes a local NUP with the chosen inputs before stepPrepare runs. Compressed inputs are supported by the same importer. The direct-load option remains available for compatible uncompressed files, and an existing NUP can be reused or imported again through the original UI. No game data or keys are part of the cloud APK build.
+
+The current BL2 profile has no validated shader tables. The importer can create the NUP independently of shader preparation; a successful import does not establish successful preparation or gameplay. Do not mark this title as supported until the shader pipeline and device tests pass.
+
 ## Outstanding work
 
 - Generate and validate shader tables locally from the complete game and add-on content. The existing UE3 reader in shader_split.py handles BMSG caches and Oodle packages, but its compatibility with this title in the current Android pipeline has not been demonstrated. The upstream Mac count of 45,296 shaders is a comparison point, not a required count for different DLC inputs.
