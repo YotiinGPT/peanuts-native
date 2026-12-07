@@ -1,4 +1,4 @@
-name: BL2 experimental APK
+name: Vault Native experimental APK
 
 on:
   push:
@@ -38,7 +38,7 @@ jobs:
           profile = Path("dm/games/010096F00FF22000")
           archive = profile / "split.zip"
           if not archive.is_file():
-              raise SystemExit("Upload the verified split.zip to dm/games/010096F00FF22000/ on bl2-native before building 0.1.5")
+              raise SystemExit("Upload the verified split.zip to dm/games/010096F00FF22000/ on bl2-native before building 0.1.6")
           hashes = {
               "shader_map.tsv": "4dd298cf91abfb47d618f5b0ffee1e6e02cc014f1c5fd87414b39183fa9fa048",
               "shader_pairs.tsv": "ffbd05fbb0e6cfe939c19493e723b454f20b474b0feea9bf324aa6848b036c23",
@@ -240,7 +240,7 @@ jobs:
           set -euo pipefail
           log="$RUNNER_TEMP/bl2-gradle.log"
           for attempt in 1 2 3; do
-            if bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.5-alpha -PnxVersionCode="$((1000000 + GITHUB_RUN_NUMBER))" '-PnxLabel=Peanuts BL2 Experimental' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage" 2>&1 | tee "$log"; then
+            if bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.6-alpha -PnxVersionCode="$((1000000 + GITHUB_RUN_NUMBER))" '-PnxLabel=Vault Native' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage" 2>&1 | tee "$log"; then
               exit 0
             fi
             if ! grep -Eqi 'status code 429|HTTP[^[:alnum:]]*429|Too Many Requests' "$log" || [ "$attempt" -eq 3 ]; then
@@ -278,7 +278,7 @@ jobs:
           retention-days: 7
 
   publish:
-    name: Publish full BL2 alpha to Releases
+    name: Publish Vault Native alpha to Releases
     needs: apk
     if: github.ref == 'refs/heads/bl2-native' && inputs.bl2_only != true
     runs-on: ubuntu-24.04
@@ -300,8 +300,8 @@ jobs:
             echo "Expected one APK, found ${#apks[@]}"
             exit 1
           fi
-          tag="bl2-v0.1.5-alpha-build.${GITHUB_RUN_NUMBER}"
-          asset="Peanuts-BL2-v0.1.5-alpha-build-${GITHUB_RUN_NUMBER}.apk"
+          tag="bl2-v0.1.6-alpha-build.${GITHUB_RUN_NUMBER}"
+          asset="Vault-Native-v0.1.6-alpha-build-${GITHUB_RUN_NUMBER}.apk"
           cp "${apks[0]}" "$asset"
           sha256sum "$asset" > "$asset.sha256"
           if gh release view "$tag" >/dev/null 2>&1; then
@@ -309,6 +309,6 @@ jobs:
           else
             gh release create "$tag" "$asset" "$asset.sha256" \
               --target "$GITHUB_SHA" --prerelease --latest=false \
-              --title "Peanuts BL2 v0.1.5 Alpha — build $GITHUB_RUN_NUMBER" \
-              --notes "Experimental full Peanuts library plus Borderlands 2 (1.0.2). Includes the native on-device importer, UE3/DLC shader discovery fixes and a one-time invalidation of stale BL2 shader discovery outputs. The NUP and rewritten modules are retained. BL2 discovery now uses at most two workers, single-file batches, and exact shader byte deduplication to reduce memory use. Includes verified reference tables from the on-device full scan: 57,486 shader keys and 8,856 pairs. Ports the upstream nxnative VertexA/VertexB merge fix for Borderlands' constant layout; tests both layouts and regenerates the shader-chain versions. Full Android translation and gameplay are not yet validated. No game files or keys included. Source and build: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+              --title "Vault Native v0.1.6 Alpha — build $GITHUB_RUN_NUMBER" \
+              --notes "Vault Native branding update; same Android package and permanent signing key. Experimental full Peanuts library plus Borderlands 2 (1.0.2). Includes the native on-device importer, UE3/DLC shader discovery fixes and a one-time invalidation of stale BL2 shader discovery outputs. The NUP and rewritten modules are retained. BL2 discovery now uses at most two workers, single-file batches, and exact shader byte deduplication to reduce memory use. Includes verified reference tables from the on-device full scan: 57,486 shader keys and 8,856 pairs. Ports the upstream nxnative VertexA/VertexB merge fix for Borderlands' constant layout; tests both layouts and regenerates the shader-chain versions. Full Android translation and gameplay are not yet validated. No game files or keys included. Source and build: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           fi
