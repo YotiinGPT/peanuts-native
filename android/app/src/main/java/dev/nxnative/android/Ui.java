@@ -397,7 +397,12 @@ final class Ui {
             case DANGER: fill = col(c, R.color.bn_danger_tint); break;
             default: fill = Color.TRANSPARENT; break;
         }
-        b.setBackground(ripple(c, round(fill, dp(c, radiusDp), stroke, stroke != 0 ? dp(c, 1.5f) : 0)));
+        GradientDrawable shape=round(fill, dp(c,radiusDp),stroke,stroke!=0?dp(c,1.5f):0);
+        if (dev.peanuts.ui.VaultStyle.active() && (k==Kind.PRIMARY || k==Kind.TONAL)) {
+            dev.peanuts.ui.VaultStyle.button(shape,fill,k==Kind.PRIMARY,c.getResources().getDisplayMetrics().density);
+            dev.peanuts.ui.VaultStyle.depth(b);
+        }
+        b.setBackground(ripple(c,shape));
     }
 
     private static int textColor(Kind k) {

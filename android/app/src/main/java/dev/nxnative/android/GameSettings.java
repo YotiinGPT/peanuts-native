@@ -228,6 +228,7 @@ final class GameSettings {
         }
 
         // ---- Speed ----
+        if(VaultSettings.applies(id)) speed.add(new Ui.Setting(a,"⚡","Graphics profiles",v->VaultSettings.choose(a,id,again)).value(VaultSettings.profile(a,id)).chevron(a));
         Ui.Setting cap = speed.add(track(recRows, Recommend.FPS_CAP, new Ui.Setting(a, "⏱️", "Frame rate cap", v -> cap(a, g, again)).value(capLabel(a, id)).chevron(a)));
         if (Prefs.limited(id) && Prefs.presentOnly(id)) { cap.badge("Experimental"); speed.info += " " + Prefs.PRESENT_ONLY_NOTE; }
         if (Prefs.limited(id) && Prefs.fpsVariant(id)) speed.info += " " + Prefs.FPS_VARIANT_NOTE;   // PEANUTS: the cap starts another version of the game (Profile.fpsVariant)
@@ -314,6 +315,7 @@ final class GameSettings {
         // PEANUTS: was "if (Prefs.cheatsGame(id)) CheatsUi.rows(a, g, options::add, again);": every game's cheats are on Mods & Cheats (the row below, dev.peanuts.mods.CheatsPage)
         if (LinkPlay.has(id))
             options.add(new Ui.Setting(a, "🔗", "Link Play", v -> LinkPlay.dialog(a, g, again)).value(LinkPlay.label(a, id)).chevron(a));
+        if(VaultSettings.applies(id)) options.add(new Ui.Setting(a,"🏆","Achievement notifications",v->VaultSettings.achievementOptions(a,again)).value(VaultSettings.duration(a)+" s • "+VaultSettings.tr(a,"Top center","Topo central")).chevron(a));
         options.add(new Ui.Setting(a, "🌐", "Game language", v -> language(a, g, again)).value(VaultBuiltinLanguage.applies(id) ? VaultBuiltinLanguage.label(a) : GameLanguage.label(Prefs.gameLang(a, id), phoneTag())).chevron(a));   // not a tester's knob: with the game's options, never folded
         if (prof != null && prof.timeOfDay)   // the one global setting (Prefs.timeOverride → DM_TIME), here for a game whose day/night cycle follows the user clock
             options.add(new Ui.Setting(a, "🕒", "Time of day", v -> TimeOfDay.dialog(a, again)).value(TimeOfDay.label(a)).chevron(a));

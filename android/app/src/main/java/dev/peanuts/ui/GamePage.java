@@ -666,7 +666,12 @@ public final class GamePage {
         t.setMinimumHeight(PUi.dp(a, upright ? 104 : quiet ? 48 : 60));
         int pad = PUi.dp(a, upright ? 12 : 10);
         t.setPadding(pad, PUi.dp(a, upright ? 12 : 8), pad, PUi.dp(a, upright ? 12 : 8));
-        t.setBackground(PUi.ripple(a, PUi.round(quiet ? Color.TRANSPARENT : PUi.col(a, R.color.bn_card), PUi.dp(a, 16), PUi.col(a, R.color.bn_card_stroke), PUi.dp(a, 1))));
+        android.graphics.drawable.GradientDrawable tileShape=PUi.round(quiet ? Color.TRANSPARENT : PUi.col(a,R.color.bn_card),PUi.dp(a,16),PUi.col(a,R.color.bn_card_stroke),PUi.dp(a,1));
+        if(VaultStyle.active()&&!quiet){
+            VaultStyle.button(tileShape,PUi.col(a,R.color.bn_card),false,a.getResources().getDisplayMetrics().density);
+            VaultStyle.depth(t);
+        }
+        t.setBackground(PUi.ripple(a,tileShape));
         TextView ic = rowTile(a, ar.icon);
         t.addView(ic, new LinearLayout.LayoutParams(PUi.dp(a, 36), PUi.dp(a, 36)));
         LinearLayout col = new LinearLayout(a);

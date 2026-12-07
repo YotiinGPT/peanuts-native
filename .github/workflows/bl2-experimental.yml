@@ -286,11 +286,21 @@ jobs:
             rm -f "$cover.tmp"
             echo '::warning::Official cover unavailable; the original game cover remains in use.'
           fi
-      - name: Prepare Steam achievement artwork (optional)
+      - name: Prepare and verify Steam achievement artwork
         run: |
-          if python3 -c 'import PIL' || python3 -m pip install --disable-pip-version-check Pillow; then
-            python3 peanuts/scripts/vault-achievement-art.py || echo '::warning::Achievement artwork unavailable; neutral icons used.'
-          fi
+          python3 -c 'import PIL' || python3 -m pip install --disable-pip-version-check Pillow
+          python3 peanuts/scripts/vault-achievement-art.py
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          files=list(Path("android/app/src/main/assets/vault_achievements").glob("*.png"))
+          assert 0 < len(files) <= 75, "No artwork or unexpected count"
+          for p in files:
+              with Image.open(p) as im:
+                  assert im.width == im.height and 32 <= im.width <= 128
+                  im.verify()
+          print(f"Verified local artwork: {len(files)}/75")
+          PY
       - name: Test Vault backup library operations
         run: |
           d="$RUNNER_TEMP/vault-library"
@@ -405,6 +415,11 @@ jobs:
           apks = list(Path("android/app/out").glob("*.apk"))
           assert len(apks)==1
           with zipfile.ZipFile(apks[0]) as z:
+              from pathlib import Path
+              expected={p.name for p in Path("android/app/src/main/assets/vault_achievements").glob("*.png")}
+              packaged={n.rsplit("/",1)[-1] for n in z.namelist() if n.startswith("assets/vault_achievements/") and n.endswith(".png")}
+              assert expected and packaged==expected, (len(expected),len(packaged))
+              print(f"APK artwork coverage: {len(packaged)}/75")
               data=z.read("assets/vault_ptbr_rev4.dat")
               assert hashlib.sha256(data).hexdigest()=="e3d811dea6f656bc930e8d7cc0e8bc55099d8f7c91ed362d1c61b6d80fb042ac"
           PY

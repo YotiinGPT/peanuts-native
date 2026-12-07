@@ -13,7 +13,8 @@ CAT=ROOT/"java/dev/peanuts/achievements/VaultCatalog.java"
 OUT=ROOT/"assets/vault_achievements"
 URLS=["https://steamcommunity.com/stats/49520/achievements/?l=english",
       "https://steamcommunity.com/stats/Borderlands2/achievements/?l=english",
-      "https://steamcommunity.com/achievements/49520?l=english"]
+      "https://steamcommunity.com/achievements/49520?l=english",
+      "https://steamcommunity.com/stats/49520/achievements/?l=english&xml=1"]
 def norm(s): return " ".join(html.unescape(s).replace("’","'").replace("…","...").split()).casefold()
 def get(url,limit):
     req=urllib.request.Request(url,headers={"User-Agent":"Mozilla/5.0 VaultNativeArtwork/1.0","Accept-Language":"en-US"})
@@ -23,7 +24,7 @@ def get(url,limit):
     return data
 def official(url):
     p=urllib.parse.urlsplit(html.unescape(url))
-    return p.scheme=="https" and p.hostname in {"cdn.akamai.steamstatic.com","cdn.cloudflare.steamstatic.com","community.akamai.steamstatic.com","community.cloudflare.steamstatic.com","shared.akamai.steamstatic.com","shared.fastly.steamstatic.com","cdn.fastly.steamstatic.com","steamcdn-a.akamaihd.net","media.steampowered.com","community.fastly.steamstatic.com"} and bool(re.fullmatch(r"/(?:steamcommunity/public/images/apps|public/images/apps)/49520/[a-fA-F0-9]{40}\.(?:jpg|png)",p.path))
+    return p.scheme=="https" and p.hostname in {"cdn.akamai.steamstatic.com","cdn.cloudflare.steamstatic.com","community.akamai.steamstatic.com","community.cloudflare.steamstatic.com","shared.akamai.steamstatic.com","shared.fastly.steamstatic.com","cdn.fastly.steamstatic.com","steamcdn-a.akamaihd.net","media.steampowered.com","community.fastly.steamstatic.com"} and bool(re.fullmatch(r"/(?:steamcommunity/public/images/apps|public/images/apps|community_assets/images/apps)/49520/[a-fA-F0-9]{40}\.(?:jpg|png)",p.path))
 class Rows(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True);self.depth=0;self.row=None;self.rows=[];self.h=0;self.parts=[]
@@ -37,8 +38,12 @@ class Rows(HTMLParser):
             if tag=="img":
                 u=a.get("src","")
                 if official(u):self.row[1].append(u)
-        if tag=="img" and official(a.get("src","")) and a.get("alt"):
-            self.rows.append((a["alt"],[a["src"]]))
+        if tag=="img":
+            for key in ("src","data-src","data-original"):
+                url=a.get(key,"")
+                if official(url):
+                    for title in (a.get("alt",""),a.get("title","")):
+                        if title:self.rows.append((title,[url]))
     def handle_data(self,d):
         if self.row and self.h:self.parts.append(d)
     def handle_endtag(self,tag):
@@ -81,4 +86,5 @@ def main():
     missing=sorted(set(wanted.values())-done)
     print(f"Steam artwork: {len(done)}/75; missing: {', '.join(missing)}")
     if missing: print("::warning::Some original Steam artwork was unavailable. Neutral icons will be used.")
+    if not done: raise RuntimeError("No achievement artwork obtained; refusing to silently ship all placeholders")
 if __name__=="__main__":main()

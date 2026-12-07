@@ -97,11 +97,13 @@ final class VaultAchievementPreview {
         words.addView(title,titleLp);
         TextView sub=text(pt?"Apenas teste visual — sem desbloqueio":"Visual test only — no unlock",12,0xffc6c1bc,false);
         LinearLayout.LayoutParams subLp=new LinearLayout.LayoutParams(-1,-2);subLp.topMargin=dp(4);
-        words.addView(sub,subLp);
+        if(VaultSettings.description(activity))words.addView(sub,subLp);
         LinearLayout content=new LinearLayout(activity);content.setGravity(Gravity.CENTER_VERTICAL);
         content.setPadding(dp(10),0,0,0);
-        android.widget.ImageView icon=dev.peanuts.achievements.VaultAchievementArt.view(activity,"first_gun",false,true);
-        content.addView(icon,new LinearLayout.LayoutParams(dp(52),dp(52)));
+        if(VaultSettings.icon(activity)){
+            android.widget.ImageView icon=dev.peanuts.achievements.VaultAchievementArt.view(activity,"first_gun",false,true);
+            content.addView(icon,new LinearLayout.LayoutParams(dp(52),dp(52)));
+        }
         content.addView(words,new LinearLayout.LayoutParams(0,-2,1));
         panel.addView(content,new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER));
         int width=Math.min(dp(340),root.getWidth()-dp(24));
@@ -125,7 +127,7 @@ final class VaultAchievementPreview {
                 .setInterpolator(new android.view.animation.AccelerateInterpolator()).setDuration(260)
                 .withEndAction(()->{if(ticket==epoch)dismiss();}).start();
         };
-        panel.postDelayed(expire,3400);
+        panel.postDelayed(expire,400+VaultSettings.duration(activity)*1000L);
         AccessibilityManager manager=(AccessibilityManager)activity.getSystemService(Activity.ACCESSIBILITY_SERVICE);
         if(manager!=null&&manager.isEnabled())panel.announceForAccessibility(pt?"Prévia de conquista, apenas teste":"Achievement preview, test only");
     }
