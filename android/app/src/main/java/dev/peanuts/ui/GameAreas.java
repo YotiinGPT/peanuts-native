@@ -82,7 +82,7 @@ public final class GameAreas {
                 "Cheat files", "folder", "Link Play", "link", "Game language", "language", "Time of day", "sun", "amiibo", "amiibo");
         group(CONTROLS, "Controls", "Rumble", "rumble", "Button mapping", "buttons", "Motion sensitivity", "aim");
         group(COMPANION, "Companion", "Dual-screen companion", "companion", "Install from file", "pack-in", "Second screen", "screens-cover");
-        group(SAVES, "Saves", "Back up saves", "save-up", "Restore saves", "history", "Import save", "save-down", "Copy to another user", "users",
+        group(SAVES, "Saves", "Manage backups", "folder", "Back up saves", "save-up", "Restore saves", "history", "Import save", "save-down", "Copy to another user", "users",
                 "Delete save data", "trash");
         group(BUILD, "Prepare", "Prepare again", "prism", "Preparing", "hourglass");
         group(FILES, "Pack", "Export pack…", "pack-out", "Import pack…", "pack-in");

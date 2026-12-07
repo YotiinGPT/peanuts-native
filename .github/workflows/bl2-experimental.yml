@@ -37,7 +37,7 @@ jobs:
           profile = Path("dm/games/010096F00FF22000")
           archive = profile / "split.zip"
           if not archive.is_file():
-              raise SystemExit("Upload the verified split.zip to dm/games/010096F00FF22000/ on bl2-native before building 0.1.18.4")
+              raise SystemExit("Upload the verified split.zip to dm/games/010096F00FF22000/ on bl2-native before building 0.1.18.5")
           hashes = {
               "shader_map.tsv": "4dd298cf91abfb47d618f5b0ffee1e6e02cc014f1c5fd87414b39183fa9fa048",
               "shader_pairs.tsv": "ffbd05fbb0e6cfe939c19493e723b454f20b474b0feea9bf324aa6848b036c23",
@@ -287,6 +287,12 @@ jobs:
           if python3 -c 'import PIL' || python3 -m pip install --disable-pip-version-check Pillow; then
             python3 peanuts/scripts/vault-achievement-art.py || echo '::warning::Achievement artwork unavailable; neutral icons used.'
           fi
+      - name: Test Vault backup library operations
+        run: |
+          d="$RUNNER_TEMP/vault-library"
+          mkdir -p "$d"
+          javac -encoding UTF-8 -d "$d" android/app/src/main/java/dev/nxnative/android/SaveStore.java android/app/src/main/java/dev/nxnative/android/VaultBackupLibrary.java android/app/src/test/java/dev/nxnative/android/VaultBackupLibraryCheck.java
+          java -cp "$d" dev.nxnative.android.VaultBackupLibraryCheck
       - name: Test Vault dedicated backup destination and legacy discovery
         run: |
           d="$RUNNER_TEMP/vault-save-paths"
@@ -333,7 +339,7 @@ jobs:
           assert '"pt-BR"' in locale and '"en"' in locale and "a.recreate()" in locale
           assert "VaultLocale.choose(a)" in (src / "LibrarySettings.java").read_text()
           assert 'r("App language", "language")' in (src / "SettingsSections.java").read_text()
-          assert json.loads((base / "peanuts_games.json").read_text())["app_version"] == "0.1.18.4-alpha"
+          assert json.loads((base / "peanuts_games.json").read_text())["app_version"] == "0.1.18.5-alpha"
           print(f"Validated {len(words)} Brazilian Portuguese UI translations and language selector.")
           PY
       - name: Test selective texture filtering eligibility
@@ -372,7 +378,7 @@ jobs:
           set -euo pipefail
           log="$RUNNER_TEMP/bl2-gradle.log"
           for attempt in 1 2 3; do
-            if bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.18.4-alpha -PnxVersionCode="$((1000000 + GITHUB_RUN_NUMBER))" '-PnxLabel=Vault Native' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage" 2>&1 | tee "$log"; then
+            if bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.18.5-alpha -PnxVersionCode="$((1000000 + GITHUB_RUN_NUMBER))" '-PnxLabel=Vault Native' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage" 2>&1 | tee "$log"; then
               exit 0
             fi
             if ! grep -Eqi 'status code 429|HTTP[^[:alnum:]]*429|Too Many Requests' "$log" || [ "$attempt" -eq 3 ]; then
@@ -443,13 +449,14 @@ jobs:
             echo "Expected one APK, found ${#apks[@]}"
             exit 1
           fi
-          tag="bl2-v0.1.18.4-alpha-build.${GITHUB_RUN_NUMBER}"
-          asset="Vault-Native-v0.1.18.4-alpha.apk"
+          tag="bl2-v0.1.18.5-alpha-build.${GITHUB_RUN_NUMBER}"
+          asset="Vault-Native-v0.1.18.5-alpha.apk"
           cp "${apks[0]}" "$asset"
           sha256sum "$asset" > "$asset.sha256"
           cat > "$RUNNER_TEMP/vault-release-notes.md" <<EOF
           ## English — What's new
 
+          - In-app backup manager: browse, copy, move after verification, delete with confirmation, import as a separate backup and export selected copies as ZIP. Android's document picker is used only for external files.
           - Dedicated BL2 backup directory in Download/Vault Native/Save Backups/Borderlands 2, with app-local fallback and ZIP export when shared storage is unavailable. Existing backups stay readable; no migration or deletion. Existing verified copy/restore mechanics retained.
           - Renamed the local multiplayer tile to Vault Hunters CoOp. No networking protocol changes.
           - New default launcher cover using official Borderlands 2 artwork when available at build time. Existing personal covers, frontend pictures and the original-cover option remain intact.
@@ -481,7 +488,7 @@ jobs:
           else
             gh release create "$tag" "$asset" "$asset.sha256" \
               --target "$GITHUB_SHA" --prerelease --latest=false \
-              --title "Vault Native v0.1.18.4 Alpha" \
+              --title "Vault Native v0.1.18.5 Alpha" \
               --notes-file "$RUNNER_TEMP/vault-release-notes.md"
           fi
       - name: Explain release publication failure

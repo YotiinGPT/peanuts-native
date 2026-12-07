@@ -38,9 +38,10 @@ import java.util.Set;
  * </ul>
  */
 final class SaveUi {
-    static final int PICK_IMPORT_ZIP = 30, PICK_IMPORT_DIR = 31, CREATE_EXPORT = 32;
+    static final int PICK_IMPORT_ZIP = 30, PICK_IMPORT_DIR = 31, CREATE_EXPORT = 32, LIBRARY_EXPORT = 33, LIBRARY_IMPORT_ZIP = 34, LIBRARY_IMPORT_DIR = 35;
     private static final Set<String> busy = new HashSet<>();
     private static Game pendingFor;
+    private static File pendingBackup;
 
     private SaveUi() {}
 
@@ -247,6 +248,129 @@ final class SaveUi {
         });
     }
 
+    private static String tr(Context c,String en,String pt) {
+        return dev.peanuts.ui.VaultLocale.portuguese(c)?pt:en;
+    }
+    static void manageBackups(MainActivity a,Game g) {
+        if(!ready(a,g,"manage backups"))return;
+        run(a,g,tr(a,"Reading backups…","Lendo backups…"),()->{
+            List<SaveStore.Backup> all=new ArrayList<>();
+            for(File root:backupFolders(a,g))all.addAll(SaveStore.list(root));
+            all.sort(UserSaves.order(a,g));return all;
+        },(r,err)->{
+            if(err!=null){a.error(err);return;}
+            @SuppressWarnings("unchecked") List<SaveStore.Backup> all=(List<SaveStore.Backup>)r;
+            String[] labels=new String[all.size()+1];
+            labels[0]=tr(a,"+ Import backup","＋ Importar backup");
+            for(int i=0;i<all.size();i++){
+                SaveStore.Backup b=all.get(i);
+                String where=SaveStore.same(b.dir.getParentFile(),backups(g))?tr(a,"Downloads","Downloads"):
+                    SaveStore.same(b.dir.getParentFile(),appBackups(a,g))?tr(a,"App storage","Armazenamento do app"):tr(a,"Legacy folder","Pasta antiga");
+                labels[i+1]=SaveStore.when(b.name)+" • "+SaveStore.size(b.bytes)+"\n"+UserSaves.label(a,g,b)+where;
+            }
+            new PadFocus.Builder(a).setTitle(tr(a,"Manage backups","Gerenciar backups")).setItems(labels,(dialog,index)->{
+                if(index==0)libraryImportPick(a,g);else backupActions(a,g,all.get(index-1));
+            }).setNegativeButton(tr(a,"Close","Fechar"),null).show();
+        });
+    }
+    private static void checkBackup(MainActivity a,Game g,File from)throws IOException{
+        VaultBackupLibrary.requireListed(from,backupFolders(a,g),UserSaves.save(a,g));
+        File first=Folders.save(a,g);
+        if(first!=null&&SaveStore.refuseSource(from,first)!=null)throw new IOException("Backup overlaps live save");
+    }
+    private static void backupActions(MainActivity a,Game g,SaveStore.Backup b){
+        List<String> labels=new ArrayList<>();
+        List<Runnable> actions=new ArrayList<>();
+        labels.add(tr(a,"Restore this backup","Restaurar este backup"));actions.add(()->confirm(a,g,b.dir,SaveStore.when(b.name),null));
+        labels.add(tr(a,"Export ZIP…","Exportar ZIP…"));actions.add(()->{
+            pendingFor=g;pendingBackup=b.dir;
+            a.startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("application/zip").putExtra(Intent.EXTRA_TITLE,SaveZip.zipName(g.titleId,b.name)),LIBRARY_EXPORT);
+        });
+        List<File> destinations=new ArrayList<>();
+        destinations.add(appBackups(a,g));
+        if(!exports(a,g))destinations.add(backups(g));
+        for(File dest:destinations){
+            if(SaveStore.same(dest,b.dir.getParentFile()))continue;
+            boolean shared=SaveStore.same(dest,backups(g));
+            String where=shared?tr(a,"Downloads","Downloads"):tr(a,"app storage","armazenamento do app");
+            labels.add(tr(a,"Copy to ","Copiar para ")+where);actions.add(()->relocate(a,g,b,dest,false));
+            labels.add(tr(a,"Move to ","Mover para ")+where);actions.add(()->relocate(a,g,b,dest,true));
+        }
+        labels.add(tr(a,"Delete backup","Excluir backup"));actions.add(()->new PadFocus.Builder(a)
+            .setTitle(tr(a,"Delete this backup?","Excluir este backup?"))
+            .setMessage(tr(a,"Only this backup will be deleted. The current save stays untouched.","Somente este backup será excluído. O save atual não será alterado.")+"\n\n"+b.dir)
+            .setNegativeButton(tr(a,"Cancel","Cancelar"),null)
+            .setPositiveButton(tr(a,"Delete","Excluir"),(x,y)->{
+                if(!ready(a,g,"delete backup"))return;
+                run(a,g,tr(a,"Deleting backup…","Excluindo backup…"),()->{
+                    checkBackup(a,g,b.dir);VaultBackupLibrary.remove(b.dir);return null;
+                },(r,e)->{if(e!=null)a.error(e);else manageBackups(a,g);});
+            }).show());
+        new PadFocus.Builder(a).setTitle(SaveStore.when(b.name)+" • "+SaveStore.size(b.bytes))
+            .setItems(labels.toArray(new String[0]),(x,i)->actions.get(i).run())
+            .setNegativeButton(tr(a,"Back","Voltar"),(x,i)->manageBackups(a,g)).show();
+    }
+    private static void relocate(MainActivity a,Game g,SaveStore.Backup b,File dest,boolean move){
+        Runnable work=()->{
+            if(!ready(a,g,"organize backup"))return;
+            run(a,g,tr(a,"Checking and copying…","Verificando e copiando…"),()->{
+                checkBackup(a,g,b.dir);
+                File live=UserSaves.save(a,g);
+                if(live!=null&&SaveStore.refuseSource(dest,live)!=null)throw new IOException("Destination overlaps live save");
+                File out=VaultBackupLibrary.copy(b.dir,dest,b.name);
+                if(move){try{VaultBackupLibrary.remove(b.dir);}catch(IOException e){throw new IOException("Verified copy retained at "+out+"; "+e.getMessage(),e);}}
+                return out;
+            },(r,e)->{if(e!=null)a.error(e);else{
+                Toast.makeText(a,tr(a,"Verified backup saved","Backup verificado salvo"),Toast.LENGTH_SHORT).show();manageBackups(a,g);
+            }});
+        };
+        if(!move){work.run();return;}
+        new PadFocus.Builder(a).setTitle(tr(a,"Move backup?","Mover backup?"))
+            .setMessage(tr(a,"The original copy is removed only after the new copy is verified.","A cópia original só será removida após verificar a nova cópia.")+"\n\n"+dest)
+            .setNegativeButton(tr(a,"Cancel","Cancelar"),null).setPositiveButton(tr(a,"Move","Mover"),(x,y)->work.run()).show();
+    }
+    private static void libraryImportPick(MainActivity a,Game g){
+        if(!ready(a,g,"import backup"))return;
+        new PadFocus.Builder(a).setTitle(tr(a,"Import into backup library","Importar para biblioteca de backups"))
+            .setItems(new String[]{tr(a,"ZIP file","Arquivo ZIP"),tr(a,"Save folder","Pasta de save")},(x,i)->{
+                pendingFor=g;
+                Intent intent=i==0?new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"):new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+                a.startActivityForResult(intent,i==0?LIBRARY_IMPORT_ZIP:LIBRARY_IMPORT_DIR);
+            }).setNegativeButton(tr(a,"Cancel","Cancelar"),null).show();
+    }
+    private static void exportBackup(MainActivity a,Game g,File from,Uri doc){
+        if(!ready(a,g,"export backup")||from==null)return;
+        ContentResolver cr=a.getContentResolver();
+        run(a,g,tr(a,"Exporting backup…","Exportando backup…"),()->{
+            checkBackup(a,g,from);VaultBackupLibrary.verified(from);
+            try(OutputStream out=cr.openOutputStream(doc,"wt")){
+                if(out==null)throw new IOException("Cannot open ZIP destination");SaveZip.write(from,out);
+            }
+            try(InputStream in=cr.openInputStream(doc)){
+                if(in==null)throw new IOException("Cannot read ZIP back");
+                String bad=SaveZip.check(in,from);if(bad!=null)throw new IOException(bad);
+            }
+            return null;
+        },(r,e)->{if(e!=null)a.error(e);else{Toast.makeText(a,tr(a,"Backup exported and verified","Backup exportado e verificado"),Toast.LENGTH_LONG).show();manageBackups(a,g);}});
+    }
+    private static void importBackup(MainActivity a,Game g,Uri doc,boolean tree){
+        if(!ready(a,g,"import backup"))return;
+        ContentResolver cr=a.getContentResolver();
+        run(a,g,tr(a,"Importing backup…","Importando backup…"),()->{
+            File base=new File(AppStorage.root(a),"vault-backup-import");
+            if(!base.isDirectory()&&!base.mkdirs())throw new IOException("Cannot create import directory");
+            File st=java.nio.file.Files.createTempDirectory(base.toPath(),"import-").toFile();
+            try{
+                if(tree)copyTree(cr,doc,new File(st,name(cr,DocumentsContract.buildDocumentUriUsingTree(doc,DocumentsContract.getTreeDocumentId(doc)),"save")));
+                else try(InputStream in=cr.openInputStream(doc)){if(in==null)throw new IOException("Cannot open ZIP");SaveZip.unpack(in,st);}
+                File from=SaveZip.importRoot(st),dest=target(a,g),live=UserSaves.save(a,g);
+                if(live!=null&&SaveStore.refuseSource(dest,live)!=null)throw new IOException("Destination overlaps live save");
+                return VaultBackupLibrary.importCopy(from,dest,stamp());
+            }finally{SaveStore.deleteTree(st);}
+        },(r,e)->{if(e!=null)a.error(e);else{Toast.makeText(a,tr(a,"Imported as a backup; current save unchanged","Importado como backup; save atual intacto"),Toast.LENGTH_LONG).show();manageBackups(a,g);}});
+    }
+
     /** Restore saves…: the backups the app can see (the shared folder's with All files access, the app's own), newest first, and Import save… */
     static void restoreList(MainActivity a, Game g) {
         if (!ready(a, g, "restore")) return;
@@ -287,6 +411,11 @@ final class SaveUi {
 
     /** MainActivity.onActivityResult: the documents of Back up saves (export) and Import save… */
     static boolean documentResult(MainActivity a, int request, Uri doc) {
+        if (request == LIBRARY_EXPORT || request == LIBRARY_IMPORT_ZIP || request == LIBRARY_IMPORT_DIR) {
+            Game g=pendingFor;File from=pendingBackup;pendingFor=null;pendingBackup=null;
+            if(g!=null){if(request==LIBRARY_EXPORT)exportBackup(a,g,from,doc);else importBackup(a,g,doc,request==LIBRARY_IMPORT_DIR);}
+            return true;
+        }
         if (request != PICK_IMPORT_ZIP && request != PICK_IMPORT_DIR && request != CREATE_EXPORT) return false;
         Game g = pendingFor;
         pendingFor = null;
