@@ -108,6 +108,32 @@ jobs:
               raise AssertionError("accepted nonzero trailing data")
           print("UE3 padding regression checks passed")
           PY
+      - name: Test BL2 bounded shader scan and exact byte deduplication
+        run: |
+          python - <<'PY'
+          import ast, concurrent.futures as cf, os, pickle, tempfile, time
+          from pathlib import Path
+          src = ast.parse(Path("dm/gfx/tools/shader_split.py").read_text())
+          names = {"ScanCache", "Refused", "ResultUnpickler", "InProcess", "_remove", "scan_batch_spilled", "unspill", "pooled"}
+          nodes = [n for n in src.body if isinstance(n, (ast.ClassDef, ast.FunctionDef)) and n.name in names]
+          assert len(nodes) == len(names)
+          def scan_batch(jobs):
+              return [(str(j), {"key": (str(j), "ps", bytes(bytearray(b"control")), bytes(bytearray(b"code")), (b"digest", "", True))}, set(), {}) for j in jobs]
+          ns = dict(os=os, pickle=pickle, time=time, cf=cf, BL2_LOW_RAM=True, scan_batch=scan_batch, SPILL=32)
+          exec(compile(ast.Module(body=nodes, type_ignores=[]), "<split-low-ram>", "exec"), ns)
+          with tempfile.TemporaryDirectory() as d:
+              cache = ns["ScanCache"](d, "test")
+              with cf.ThreadPoolExecutor(2) as pool:
+                  results = ns["pooled"](pool, list(range(9)), 9, chunk=1, cache=cache)
+              assert results == scan_batch(range(9))
+              assert [r[0] for r in results] == list(map(str, range(9)))
+              assert all(r[1]["key"][2] is results[0][1]["key"][2] for r in results)
+              assert all(r[1]["key"][3] is results[0][1]["key"][3] for r in results)
+              again = ns["ScanCache"](d, "test")
+              assert again.cached(0, 9) == results
+              assert again.have[0][1]["key"][3] is again.have[8][1]["key"][3]
+          print("BL2 low-memory regression checks passed")
+          PY
       - name: Build real on-device pack engine
         run: zsh peanuts/scripts/ondevice-stage.sh "$RUNNER_TEMP/bl2-stage"
       - name: Compile independent experimental APK
@@ -116,7 +142,7 @@ jobs:
           set -euo pipefail
           log="$RUNNER_TEMP/bl2-gradle.log"
           for attempt in 1 2 3; do
-            if bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.2-alpha -PnxVersionCode="$((1000000 + GITHUB_RUN_NUMBER))" '-PnxLabel=Peanuts BL2 Experimental' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage" 2>&1 | tee "$log"; then
+            if bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.3-alpha -PnxVersionCode="$((1000000 + GITHUB_RUN_NUMBER))" '-PnxLabel=Peanuts BL2 Experimental' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage" 2>&1 | tee "$log"; then
               exit 0
             fi
             if ! grep -Eqi 'status code 429|HTTP[^[:alnum:]]*429|Too Many Requests' "$log" || [ "$attempt" -eq 3 ]; then
@@ -176,8 +202,8 @@ jobs:
             echo "Expected one APK, found ${#apks[@]}"
             exit 1
           fi
-          tag="bl2-v0.1.2-alpha-build.${GITHUB_RUN_NUMBER}"
-          asset="Peanuts-BL2-v0.1.2-alpha-build-${GITHUB_RUN_NUMBER}.apk"
+          tag="bl2-v0.1.3-alpha-build.${GITHUB_RUN_NUMBER}"
+          asset="Peanuts-BL2-v0.1.3-alpha-build-${GITHUB_RUN_NUMBER}.apk"
           cp "${apks[0]}" "$asset"
           sha256sum "$asset" > "$asset.sha256"
           if gh release view "$tag" >/dev/null 2>&1; then
@@ -185,6 +211,6 @@ jobs:
           else
             gh release create "$tag" "$asset" "$asset.sha256" \
               --target "$GITHUB_SHA" --prerelease --latest=false \
-              --title "Peanuts BL2 v0.1.2 Alpha — build $GITHUB_RUN_NUMBER" \
-              --notes "Experimental full Peanuts library plus Borderlands 2 (1.0.2). Includes the native on-device importer, UE3/DLC shader discovery fixes and a one-time invalidation of stale BL2 shader discovery outputs. The NUP and rewritten modules are retained. BL2 shader reference tables and gameplay are not yet validated. No game files or keys included. Source and build: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+              --title "Peanuts BL2 v0.1.3 Alpha — build $GITHUB_RUN_NUMBER" \
+              --notes "Experimental full Peanuts library plus Borderlands 2 (1.0.2). Includes the native on-device importer, UE3/DLC shader discovery fixes and a one-time invalidation of stale BL2 shader discovery outputs. The NUP and rewritten modules are retained. BL2 discovery now uses at most two workers, single-file batches, and exact shader byte deduplication to reduce memory use. BL2 shader reference tables and gameplay are not yet validated. No game files or keys included. Source and build: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           fi
