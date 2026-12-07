@@ -2935,7 +2935,11 @@ def ue3_body(d, label):
     if i < 0: return d
     out = [d[:i]]
     while i < len(d):
-        if d[i:i + 4] != UE3_TAG or i + 16 > len(d): red(f'{label}: no compressed chunk at {i:#x} (the chunks do not run to the end of the package)')
+        if d[i:i + 4] != UE3_TAG or i + 16 > len(d):
+            # BL2: cooked UE3 packages may contain zero padding after the last chunk.
+            # Adapted from nxnative (MIT, copyright 2026 seedds). Do not accept nonzero trailing data.
+            if d.count(0, i) == len(d) - i: break
+            red(f'{label}: no compressed chunk at {i:#x} (the chunks do not run to the end of the package)')
         bs, cs, us = struct.unpack_from('<III', d, i + 4)
         if not bs: red(f'{label}: chunk at {i:#x} has block size 0')
         nb = (us + bs - 1) // bs; o = i + 16 + 8 * nb
@@ -4945,6 +4949,10 @@ def split_once():   # PEANUTS: was main(); its outputs are written by save
         results.append(('main', last_entries(found), var_pairs(found), {}))
     for romfs in dlc_v:
         name = os.path.basename(os.path.normpath(romfs))
+        # BL2: NUP add-on paths all end in /romfs; preserve their distinct add-on IDs.
+        if GAME.id == '010096F00FF22000' and (parts := nup.split(romfs)):
+            selector = parts[1].split('/')
+            if len(selector) >= 2 and selector[0] == 'addon': name = selector[1].lower()
         tag = 'aoc/' + (name.removesuffix('.img') if is_image(romfs) else name)
         files += sorted(((os.path.join(dp, f), tag + '/' + posix_rel(os.path.join(dp, f), romfs)) for dp, _, fs in os.walk(romfs) for f in fs), key=lambda t: t[1])   # by the '/' path: the same order on every system
     zdicts = {k: v for r in romfs_v + dlc_v for k, v in zs_dicts(r).items()}   # Tears of the Kingdom's zstd dictionaries (zs_dicts)
