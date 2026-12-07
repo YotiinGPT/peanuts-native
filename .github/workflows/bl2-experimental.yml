@@ -38,7 +38,7 @@ jobs:
           profile = Path("dm/games/010096F00FF22000")
           archive = profile / "split.zip"
           if not archive.is_file():
-              raise SystemExit("Upload the verified split.zip to dm/games/010096F00FF22000/ on bl2-native before building 0.1.6")
+              raise SystemExit("Upload the verified split.zip to dm/games/010096F00FF22000/ on bl2-native before building 0.1.7")
           hashes = {
               "shader_map.tsv": "4dd298cf91abfb47d618f5b0ffee1e6e02cc014f1c5fd87414b39183fa9fa048",
               "shader_pairs.tsv": "ffbd05fbb0e6cfe939c19493e723b454f20b474b0feea9bf324aa6848b036c23",
@@ -228,6 +228,43 @@ jobs:
               raise AssertionError("accepted unsupported second constant block")
           print("BL2 VertexA/VertexB regression tests passed")
           PY
+      - name: Test BL2 FPS code plan and safe original mode
+        run: |
+          python dm/games/game.py 010096F00FF22000 fps_modes
+          python - <<'PY'
+          from pathlib import Path
+          rows = [l.split("\t") for l in Path("dm/games/010096F00FF22000/game.tsv").read_text().splitlines()]
+          assert ["fps_limit", "30"] in rows
+          assert ["fps_modes", "30,40,60"] in rows
+          plan = [r[1:] for r in rows if r[0] == "fpslocker_plan"]
+          assert plan == [["f7c233469f20ee3f2383f3cd5bcf775a", "m0x12af12c", "e1070032", "21008052"]]
+          PY
+          cat > "$RUNNER_TEMP/bl2-fps-test.c" <<'C'
+          #include <assert.h>
+          #include "fpslocker_plan.h"
+          int main(void) {
+              const char *build = "f7c233469f20ee3f2383f3cd5bcf775a";
+              const char *spec = "f7c233469f20ee3f2383f3cd5bcf775a,m0x12af12c,e1070032,21008052";
+              struct fpw_plan p;
+              const size_t off = 0x12af12c, len = off + 4;
+              uint8_t *image = calloc(1, len);
+              assert(image);
+              assert(fpw_plan_parse(spec, "00000000000000000000000000000000", &p) == 0);
+              assert(fpw_plan_parse(spec, build, &p) == 1 && !p.aux);
+              const uint8_t original[] = {0xe1,0x07,0x00,0x32};
+              const uint8_t replacement[] = {0x21,0x00,0x80,0x52};
+              memcpy(image + off, original, 4);
+              assert(fpw_plan_apply(&p,image,len,0,0,1) == 0 && !memcmp(image+off,original,4));
+              assert(fpw_plan_apply(&p,image,len-1,0,0,0) < 0 && !memcmp(image+off,original,4));
+              image[off] ^= 1;
+              assert(fpw_plan_apply(&p,image,len,0,0,0) < 0 && image[off] == (original[0]^1));
+              memcpy(image+off,original,4);
+              assert(fpw_plan_apply(&p,image,len,0,0,0) == 1 && !memcmp(image+off,replacement,4));
+              free(image);
+          }
+          C
+          cc -std=gnu11 -Wall -Wextra -I dm/host "$RUNNER_TEMP/bl2-fps-test.c" -o "$RUNNER_TEMP/bl2-fps-test"
+          "$RUNNER_TEMP/bl2-fps-test"
       - name: Regenerate shader-chain headers for corrected translator
         run: |
           python dm/gfx/tools/dmsh_chain.py --header
@@ -240,7 +277,7 @@ jobs:
           set -euo pipefail
           log="$RUNNER_TEMP/bl2-gradle.log"
           for attempt in 1 2 3; do
-            if bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.6-alpha -PnxVersionCode="$((1000000 + GITHUB_RUN_NUMBER))" '-PnxLabel=Vault Native' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage" 2>&1 | tee "$log"; then
+            if bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.7-alpha -PnxVersionCode="$((1000000 + GITHUB_RUN_NUMBER))" '-PnxLabel=Vault Native' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage" 2>&1 | tee "$log"; then
               exit 0
             fi
             if ! grep -Eqi 'status code 429|HTTP[^[:alnum:]]*429|Too Many Requests' "$log" || [ "$attempt" -eq 3 ]; then
@@ -300,8 +337,8 @@ jobs:
             echo "Expected one APK, found ${#apks[@]}"
             exit 1
           fi
-          tag="bl2-v0.1.6-alpha-build.${GITHUB_RUN_NUMBER}"
-          asset="Vault-Native-v0.1.6-alpha-build-${GITHUB_RUN_NUMBER}.apk"
+          tag="bl2-v0.1.7-alpha-build.${GITHUB_RUN_NUMBER}"
+          asset="Vault-Native-v0.1.7-alpha-build-${GITHUB_RUN_NUMBER}.apk"
           cp "${apks[0]}" "$asset"
           sha256sum "$asset" > "$asset.sha256"
           if gh release view "$tag" >/dev/null 2>&1; then
@@ -309,6 +346,6 @@ jobs:
           else
             gh release create "$tag" "$asset" "$asset.sha256" \
               --target "$GITHUB_SHA" --prerelease --latest=false \
-              --title "Vault Native v0.1.6 Alpha — build $GITHUB_RUN_NUMBER" \
-              --notes "Vault Native branding update; same Android package and permanent signing key. Experimental full Peanuts library plus Borderlands 2 (1.0.2). Includes the native on-device importer, UE3/DLC shader discovery fixes and a one-time invalidation of stale BL2 shader discovery outputs. The NUP and rewritten modules are retained. BL2 discovery now uses at most two workers, single-file batches, and exact shader byte deduplication to reduce memory use. Includes verified reference tables from the on-device full scan: 57,486 shader keys and 8,856 pairs. Ports the upstream nxnative VertexA/VertexB merge fix for Borderlands' constant layout; tests both layouts and regenerates the shader-chain versions. Full Android translation and gameplay are not yet validated. No game files or keys included. Source and build: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+              --title "Vault Native v0.1.7 Alpha — build $GITHUB_RUN_NUMBER" \
+              --notes "Vault Native branding update; same Android package and permanent signing key. Experimental full Peanuts library plus Borderlands 2 (1.0.2). Includes the native on-device importer, UE3/DLC shader discovery fixes and a one-time invalidation of stale BL2 shader discovery outputs. The NUP and rewritten modules are retained. BL2 discovery now uses at most two workers, single-file batches, and exact shader byte deduplication to reduce memory use. Includes verified reference tables from the on-device full scan: 57,486 shader keys and 8,856 pairs. Ports the upstream nxnative VertexA/VertexB merge fix for Borderlands' constant layout; tests both layouts and regenerates the shader-chain versions. Android 30 FPS startup and all 57,486 shaders validated on POCO F7 with v0.1.5. Adds experimental 30/40/60 FPS choices using the supplied 60 FPS IPS32 patch with exact-build and expected-byte checks. Higher rates and gameplay timing require testing. No game files or keys included. Source and build: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           fi
