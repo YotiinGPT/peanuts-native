@@ -626,3 +626,6 @@ The releases did not load	Não foi possível carregar as versões
 System default	Padrão do sistema
 Use system driver	Usar driver do sistema
 Ported from Eden (GPL-3.0-or-later). Lossless.dll is yours; it is never part of the app.	Portado do Eden (GPL-3.0-ou-posterior). O arquivo Lossless.dll é fornecido pelo usuário; não faz parte do aplicativo.
+Swipe camera	Mira por deslize
+Camera sensitivity	Sensibilidade da câmera
+Drag the free right half to aim. Buttons and movement still work.	Deslize na área livre à direita para mirar. Os botões e o movimento continuam funcionando.
