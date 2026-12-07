@@ -277,7 +277,7 @@ public final class LibrarySettings {
         if (directNspRow != null) directNspRow.value(PeanutsPrefs.directNsp(a)
                 ? "On: no .nup copy for NSP and XCI"
                 : "Off: imports into a .nup copy");
-        if (companionsRow != null) companionsRow.value(companionsValue(a));
+        if (companionsRow != null) companionsRow.value(VaultStyle.active() ? "Temporarily unavailable" : companionsValue(a));
         if (homeViewRow != null) homeViewRow.value(HomeViews.NAMES[HomeViews.of(PeanutsPrefs.homeView(a))]);
         if (themeRow != null) themeRow.value(Themes.name(Themes.current(a)));
         if (hapticsRow != null) hapticsRow.value(PeanutsPrefs.hapticsOff(a) ? "Off. Tap to follow the system's touch feedback setting again."
@@ -323,6 +323,10 @@ public final class LibrarySettings {
                     : PeanutsPrefs.bottomScreenGamesPage(a).equals(PeanutsPrefs.GAMES_STATS)
                     ? "Stats: frame rate, frame times, GPU, CPU, temperature, battery and the game's RAM while you play. A four-finger tap on the game hides or shows it. Tap for the game's cover instead."
                     : "The game's cover stays on the second screen while you play. A four-finger tap on the game hides or shows it. Tap to leave it to Android.");
+        }
+        if (VaultStyle.active()) {
+            if (tvCompanionRow != null) { tvCompanionRow.view.setAlpha(0.55f); tvCompanionRow.toggle.setEnabled(false); tvCompanionRow.view.setClickable(false); tvCompanionRow.value("Temporarily unavailable"); }
+            if (besideRow != null) { besideRow.view.setAlpha(0.55f); besideRow.toggle.setEnabled(false); besideRow.view.setClickable(false); besideRow.value("Temporarily unavailable"); }
         }
         ScreensCard.refresh();   // Settings › Screens' picture of the device follows these rows
     }
