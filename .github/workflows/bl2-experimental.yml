@@ -4,6 +4,11 @@ on:
   push:
     branches: [bl2-native]
   workflow_dispatch:
+    inputs:
+      bl2_only:
+        description: 'Build only Borderlands 2 for debugging (default: full library plus BL2)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -39,17 +44,28 @@ jobs:
           sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
           printf 'sdk.dir=%s\n' "$ANDROID_HOME" > android/app/local.properties
-      - name: Check BL2 profile
-        run: sh peanuts/scripts/check-profiles.sh 010096F00FF22000
+      - name: Select full library and experimental BL2 profile
+        env:
+          BL2_ONLY: ${{ inputs.bl2_only }}
+        run: |
+          if [ "$BL2_ONLY" = true ]; then
+            games=010096F00FF22000
+          else
+            games=$(sed -n 's/^nxGames=//p' android/app/gradle.properties)
+            test -n "$games"
+            games="$games,010096F00FF22000"
+          fi
+          echo "BL2_GAMES=$games" >> "$GITHUB_ENV"
+          sh peanuts/scripts/check-profiles.sh 010096F00FF22000
       - name: Build real on-device pack engine
         run: zsh peanuts/scripts/ondevice-stage.sh "$RUNNER_TEMP/bl2-stage"
       - name: Compile independent experimental APK
         working-directory: android/app
         run: |
-          bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 '-PnxLabel=Peanuts BL2 Experimental' -PnxGames=010096F00FF22000 -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage"
+          bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 '-PnxLabel=Peanuts BL2 Experimental' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage"
       - uses: actions/upload-artifact@v4
         with:
-          name: Peanuts-BL2-experimental
+          name: Peanuts-BL2-experimental-${{ github.run_id }}
           path: android/app/out/*.apk
           if-no-files-found: error
           retention-days: 7
