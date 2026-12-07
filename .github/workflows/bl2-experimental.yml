@@ -33,7 +33,7 @@ jobs:
           profile = Path("dm/games/010096F00FF22000")
           archive = profile / "split.zip"
           if not archive.is_file():
-              raise SystemExit("Upload the verified split.zip to dm/games/010096F00FF22000/ on bl2-native before building 0.1.10")
+              raise SystemExit("Upload the verified split.zip to dm/games/010096F00FF22000/ on bl2-native before building 0.1.11")
           hashes = {
               "shader_map.tsv": "4dd298cf91abfb47d618f5b0ffee1e6e02cc014f1c5fd87414b39183fa9fa048",
               "shader_pairs.tsv": "ffbd05fbb0e6cfe939c19493e723b454f20b474b0feea9bf324aa6848b036c23",
@@ -281,6 +281,26 @@ jobs:
           assert 'dev.nxnative.android.peanutsbl2' in Path("android/app/src/main/java/dev/peanuts/ui/VaultStyle.java").read_text()
           print("Vault icon source, blue palette and package-specific feature guard verified")
           PY
+      - name: Validate Brazilian Portuguese interface catalog
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import json
+          base = Path("android/app/src/peanuts/res/raw")
+          rows = [line.split("\t") for line in (base / "vault_pt_br.tsv").read_text(encoding="utf-8").splitlines()]
+          assert len(rows) >= 600 and all(len(r) == 2 and all(r) for r in rows)
+          words = dict(rows)
+          assert len(words) == len(rows), "Duplicate localization keys"
+          for en, pt in {"Settings":"Configurações", "App language":"Idioma do aplicativo", "Play":"Jogar", "Graphics":"Gráficos", "Frame rate cap":"Limite de FPS", "Supported game":"Jogo compatível"}.items():
+              assert words[en] == pt
+          src = Path("android/app/src/main/java/dev/peanuts/ui")
+          locale = (src / "VaultLocale.java").read_text()
+          assert '"pt-BR"' in locale and '"en"' in locale and "a.recreate()" in locale
+          assert "VaultLocale.choose(a)" in (src / "LibrarySettings.java").read_text()
+          assert 'r("App language", "language")' in (src / "SettingsSections.java").read_text()
+          assert json.loads((base / "peanuts_games.json").read_text())["app_version"] == "0.1.11-alpha"
+          print(f"Validated {len(words)} Brazilian Portuguese UI translations and language selector.")
+          PY
       - name: Regenerate shader-chain headers for corrected translator
         run: |
           python dm/gfx/tools/dmsh_chain.py --header
@@ -293,7 +313,7 @@ jobs:
           set -euo pipefail
           log="$RUNNER_TEMP/bl2-gradle.log"
           for attempt in 1 2 3; do
-            if bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.10-alpha -PnxVersionCode="$((1000000 + GITHUB_RUN_NUMBER))" '-PnxLabel=Vault Native' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage" 2>&1 | tee "$log"; then
+            if bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.11-alpha -PnxVersionCode="$((1000000 + GITHUB_RUN_NUMBER))" '-PnxLabel=Vault Native' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage" 2>&1 | tee "$log"; then
               exit 0
             fi
             if ! grep -Eqi 'status code 429|HTTP[^[:alnum:]]*429|Too Many Requests' "$log" || [ "$attempt" -eq 3 ]; then
@@ -344,7 +364,7 @@ jobs:
           path: release-apk
       - name: Publish APK as a GitHub prerelease
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.VAULT_RELEASE_TOKEN || github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
@@ -353,8 +373,8 @@ jobs:
             echo "Expected one APK, found ${#apks[@]}"
             exit 1
           fi
-          tag="bl2-v0.1.10-alpha-build.${GITHUB_RUN_NUMBER}"
-          asset="Vault-Native-v0.1.10-alpha.apk"
+          tag="bl2-v0.1.11-alpha-build.${GITHUB_RUN_NUMBER}"
+          asset="Vault-Native-v0.1.11-alpha.apk"
           cp "${apks[0]}" "$asset"
           sha256sum "$asset" > "$asset.sha256"
           if gh release view "$tag" >/dev/null 2>&1; then
@@ -362,6 +382,11 @@ jobs:
           else
             gh release create "$tag" "$asset" "$asset.sha256" \
               --target "$GITHUB_SHA" --prerelease --latest=false \
-              --title "Vault Native v0.1.10 Alpha" \
-              --notes "Vault Native blue menu theme, user-supplied yellow/orange Vault icon, subtle static Vault backdrop, corrected in-game build label and temporarily disabled Companion. Same Android package and permanent signing key; FPS and graphics runtime unchanged. This release ships only Borderlands 2 (1.0.2); About lists the supported update and two recognized DLC packages. The upstream source profiles are retained for future development. Includes the native on-device importer, UE3/DLC shader discovery fixes and a one-time invalidation of stale BL2 shader discovery outputs. The NUP and rewritten modules are retained. BL2 discovery now uses at most two workers, single-file batches, and exact shader byte deduplication to reduce memory use. Includes verified reference tables from the on-device full scan: 57,486 shader keys and 8,856 pairs. Ports the upstream nxnative VertexA/VertexB merge fix for Borderlands' constant layout; tests both layouts and regenerates the shader-chain versions. Android 30 FPS startup and all 57,486 shaders validated on POCO F7 with v0.1.5. Adds experimental 30/40/60 FPS choices using the supplied 60 FPS IPS32 patch with exact-build and expected-byte checks. Corrects the expected original word at the exact IPS target (main+0x12af12c); the preceding word caused the 0.1.7 launch rejection. Higher rates and gameplay timing require testing. No game files or keys included. Build #$GITHUB_RUN_NUMBER. Source and build: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+              --title "Vault Native v0.1.11 Alpha" \
+              --notes "Vault Native blue menu theme, user-supplied yellow/orange Vault icon, subtle static Vault backdrop, corrected in-game build label and temporarily disabled Companion. Same Android package and permanent signing key; FPS and graphics runtime unchanged. Adds a Brazilian Portuguese interface (default) and English selection under App > Look > App language. This release ships only Borderlands 2 (1.0.2); About lists the supported update and two recognized DLC packages. The upstream source profiles are retained for future development. Includes the native on-device importer, UE3/DLC shader discovery fixes and a one-time invalidation of stale BL2 shader discovery outputs. The NUP and rewritten modules are retained. BL2 discovery now uses at most two workers, single-file batches, and exact shader byte deduplication to reduce memory use. Includes verified reference tables from the on-device full scan: 57,486 shader keys and 8,856 pairs. Ports the upstream nxnative VertexA/VertexB merge fix for Borderlands' constant layout; tests both layouts and regenerates the shader-chain versions. Android 30 FPS startup and all 57,486 shaders validated on POCO F7 with v0.1.5. Adds experimental 30/40/60 FPS choices using the supplied 60 FPS IPS32 patch with exact-build and expected-byte checks. Corrects the expected original word at the exact IPS target (main+0x12af12c); the preceding word caused the 0.1.7 launch rejection. Higher rates and gameplay timing require testing. No game files or keys included. Build #$GITHUB_RUN_NUMBER. Source and build: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           fi
+      - name: Explain release publication failure
+        if: failure()
+        run: |
+          echo '### APK compiled; release publishing failed' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Download the signed APK from this run’s Artifacts. Check repository Actions permissions for contents: write and any rules or organization policies that restrict releases. If needed, configure the optional VAULT_RELEASE_TOKEN repository secret with a token scoped to this repository and Contents: read/write.' >> "$GITHUB_STEP_SUMMARY"
