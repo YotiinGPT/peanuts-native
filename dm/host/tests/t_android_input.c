@@ -220,7 +220,20 @@ static void t_swipe_camera(void) {
     CHECK(nxin_touch_event(&t, AM_POINTER_DOWN, 4, right->x, right->y) == 0, "one camera owner");
     CHECK(nxin_touch_event(&t, AM_LOOK_RATE, 4, -.5f, 0) == 0, "second finger cannot steal aim");
     nxin_touch_event(&t, AM_POINTER_UP, 4, 0, 0);
-    nxin_touch_event(&t, AM_LOOK_IDLE, 0, 0, 0);
+    // Movement finger may traverse the whole picture, but must never own aim.
+    nxin_touch_event(&t, AM_LOOK_RATE, 2, .015f, -.008f);
+    nxin_touch_pad(&t, &b, &lx, &ly, &rx, &ry);
+    int32_t aim_x=rx, aim_y=ry;
+    nxin_touch_event(&t, AM_MOVE, 1, .95f, .5f);
+    CHECK(nxin_touch_event(&t, AM_LOOK_RATE, 1, -.9f, .9f)==0, "left finger cannot send look rate");
+    CHECK(nxin_touch_event(&t, AM_LOOK_IDLE, 1, 0, 0)==0, "left finger cannot clear camera");
+    nxin_touch_pad(&t, &b, &lx, &ly, &rx, &ry);
+    CHECK(rx==aim_x && ry==aim_y && lx>0, "cross-screen joystick movement preserves both camera axes");
+    nxin_touch_event(&t, AM_MOVE, 1, l->x, l->y-l->r*.6f);
+    CHECK(nxin_touch_event(&t, AM_POINTER_DOWN, 7, .40f, .40f)==0, "unassigned left finger ignored");
+    CHECK(nxin_touch_fingers(&t, f, 16)==0, "no guest touchscreen leakage");
+    nxin_touch_event(&t, AM_POINTER_UP, 7, 0, 0);
+    CHECK(nxin_touch_event(&t, AM_LOOK_IDLE, 2, 0, 0)==1, "camera owner clears aim");
     nxin_touch_pad(&t, &b, &lx, &ly, &rx, &ry);
     CHECK(rx == 0 && ry == 0 && ly > 0 && (b & DM_BTN_ZR), "idle only clears aim");
     nxin_touch_event(&t, AM_LOOK_RATE, 2, -1, 1);
@@ -259,6 +272,19 @@ static void t_swipe_camera(void) {
     nxin_touch_event(&t, AM_DOWN, 2, .60f, .40f);
     nxin_touch_event(&t, AM_LOOK_RATE, 2, .02f, 0);
     CHECK(nxin_touch_set_layout(&t, NULL, 0, NULL) == 1 && t.sx[1] == 0, "layout clears aim");
+    // Reverse touch order: camera first, movement second, lift movement first.
+    nxin_touch_event(&t, AM_DOWN, 9, .60f, .40f);
+    nxin_touch_event(&t, AM_LOOK_RATE, 9, -.03f, .01f);
+    nxin_touch_pad(&t, &b, &lx, &ly, &rx, &ry);
+    aim_x=rx; aim_y=ry;
+    nxin_touch_event(&t, AM_POINTER_DOWN, 11, l->x, l->y);
+    nxin_touch_event(&t, AM_MOVE, 11, l->x-l->r*.5f, l->y);
+    nxin_touch_event(&t, AM_POINTER_UP, 11, 0, 0);
+    nxin_touch_pad(&t, &b, &lx, &ly, &rx, &ry);
+    CHECK(rx==aim_x && ry==aim_y && lx==0 && ly==0, "lifting movement does not change aim");
+    nxin_touch_event(&t, AM_UP, 9, 0, 0);
+    nxin_touch_pad(&t, &b, &lx, &ly, &rx, &ry);
+    CHECK(rx==0 && ry==0, "camera release clears both axes");
     nxin_touch_event(&t, AM_LOOK_MODE, 0, 0, 0);
     CHECK(nxin_touch_event(&t, AM_DOWN, 1, .60f, .40f) == 2, "original touchscreen restored");
     nxin_touch_event(&t, AM_UP, 1, 0, 0);
