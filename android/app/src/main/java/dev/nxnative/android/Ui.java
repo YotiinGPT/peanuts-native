@@ -77,6 +77,7 @@ final class Ui {
     static TextView text(Context c, CharSequence s, float sp, int colorRes, int weight) {
         TextView t = new TextView(c);
         t.setText(s);
+        dev.peanuts.ui.VaultLocale.localize(t);
         t.setTextSize(sp);
         t.setTextColor(col(c, colorRes));
         t.setTypeface(face(weight));
@@ -435,6 +436,7 @@ final class Ui {
         b.setTextColor(col(c, textColor(k)));
         style(c, b, k, 14);
         b.setOnClickListener(dev.peanuts.ui.Feel.button(l));   // PEANUTS: a button's tap clicks and dips (dev.peanuts.ui.Feel; null stays null)
+        dev.peanuts.ui.VaultLocale.localize(b);
         return b;
     }
 
