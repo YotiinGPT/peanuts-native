@@ -1,0 +1,20 @@
+name: Vault Achievements prototype tests
+on:
+  push:
+    branches: [bl2-achievements-research]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: |
+          mkdir -p /tmp/vault-ach
+          javac -encoding UTF-8 -d /tmp/vault-ach android/app/src/main/java/dev/peanuts/achievements/VaultCatalog.java android/app/src/main/java/dev/peanuts/achievements/VaultProgress.java android/app/src/jvmtest/java/dev/peanuts/achievements/VaultProgressTest.java
+          java -cp /tmp/vault-ach dev.peanuts.achievements.VaultProgressTest
