@@ -1,48 +1,53 @@
 package dev.peanuts.mods;
-
-import java.io.File;
+import java.io.*;
 import java.nio.file.Files;
-import java.util.List;
-
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.zip.*;
 public final class VaultTranslationCheck {
-    private static final String TITLE = VaultTranslation.TITLE;
-    private static void check(boolean ok) { if (!ok) throw new AssertionError(); }
-    private static void put(File root, String name) throws Exception {
-        File f = new File(root, name);
-        f.getParentFile().mkdirs();
-        Files.write(f.toPath(), new byte[]{1});
+    static final String TITLE = VaultTranslation.TITLE;
+    static final String BASE = "WillowGame/CookedSwitch/Coalesced_INT.bin";
+    static final String DLC = "WillowGame/DLC/Switch/Anemone/Compat/Localization/INT/";
+    static void check(boolean ok) { if (!ok) throw new AssertionError(); }
+    static void put(File root, String name) throws Exception { File f = new File(root,name); f.getParentFile().mkdirs(); Files.write(f.toPath(),new byte[]{1}); }
+    static ModStore.Mod mod(File root,String name,boolean translation,boolean code) throws Exception {
+        File d = new File(root,name); put(d,translation?"romfs/"+BASE:"romfs/other.bin");
+        if(code) put(d,"exefs/main");
+        ModStore.Mod m = new ModStore.Mod(d); m.name=name; m.version="1"; m.enabled=true;
+        m.kind=code?ModStore.KIND_CODE:ModStore.KIND_FILES; m.order=ModStore.list(root,TITLE).size(); ModStore.save(m); return m;
     }
-    private static ModStore.Mod mod(File root, String name, boolean enabled, boolean translation, boolean dlc, boolean code) throws Exception {
-        File dir = new File(root, name);
-        dir.mkdirs();
-        put(dir, translation ? "romfs/WillowGame/CookedSwitch/Coalesced_INT.bin" : "romfs/other.bin");
-        if (dlc) for (String f : new String[]{"WillowGame.int", "WillowMenu.int", "Ake_Anemone_VO.int"})
-            put(dir, "aoc/2/romfs/WillowGame/DLC/Switch/Anemone/Compat/Localization/INT/" + f);
-        if (code) put(dir, "exefs/main");
-        ModStore.Mod m = new ModStore.Mod(dir);
-        m.name = name; m.version = "1"; m.enabled = enabled; m.kind = code ? ModStore.KIND_CODE : ModStore.KIND_FILES;
-        m.order = ModStore.list(root, TITLE).size();
-        ModStore.save(m);
-        return m;
+    static void add(ZipOutputStream z,String n,String data) throws Exception { z.putNextEntry(new ZipEntry(n)); z.write(data.getBytes(StandardCharsets.UTF_16)); z.closeEntry(); }
+    static File fixture(File temp,boolean full) throws Exception {
+        File zip=File.createTempFile("fixture",".zip",temp);
+        try(ZipOutputStream z=new ZipOutputStream(new FileOutputStream(zip))) {
+            add(z,"atmosphere/contents/"+TITLE+"/romfs/"+BASE,"synthetic");
+            if(full) {
+                String p="atmosphere/contents/010096F00FF23002/romfs/"+DLC;
+                add(z,p+"WillowMenu.int","NewBoostedNameFormat=<font color=\"#FF6F28\">Criar %class%</font>");
+                add(z,p+"WillowGame.int","AnemoneStart=<font color=\"#FFAA11\">AVISO</font>");
+                add(z,p+"Ake_Anemone_VO.int","a=b"); add(z,p+"Subtitles.int","a=b");
+                for(int i=0;i<178;i++) add(z,p+"Extra_"+i+".int","a=b");
+                add(z,"Auditoria/report.tsv","audit");
+            }
+        }
+        return zip;
     }
     public static void main(String[] args) throws Exception {
-        File root = Files.createTempDirectory("vault-localization").toFile();
-        mod(root, "other", true, false, false, false);
-        mod(root, "old", true, true, false, false);
-        mod(root, "rev4", false, true, true, false);
-        mod(root, "code", true, true, false, true);
-        List<ModStore.Mod> langs = VaultTranslation.candidates(ModStore.list(root, TITLE));
-        check(langs.size() == 2 && !VaultTranslation.lilith(langs.get(0)) && VaultTranslation.lilith(langs.get(1)));
-        VaultTranslation.select(root, TITLE, "rev4");
-        List<ModStore.Mod> mods = ModStore.list(root, TITLE);
-        check(mods.get(0).dir.getName().equals("rev4") && mods.get(0).enabled);
-        check(ModStore.enabledAddOnRomfsDirs(mods).get(2).get(0).equals(mods.get(0).addOnRomfs(2)));
-        check(mods.stream().filter(m -> m.dir.getName().equals("old")).noneMatch(m -> m.enabled));
-        VaultTranslation.select(root, TITLE, null);
-        mods = ModStore.list(root, TITLE);
-        check(VaultTranslation.candidates(mods).stream().noneMatch(m -> m.enabled));
-        check(mods.stream().filter(m -> m.dir.getName().equals("other") || m.dir.getName().equals("code")).allMatch(m -> m.enabled));
-        try { VaultTranslation.select(root, TITLE, "missing"); throw new AssertionError(); } catch (java.io.IOException expected) {}
-        System.out.println("Vault localization selection regression checks passed");
+        File temp=Files.createTempDirectory("vault-lang").toFile(),root=new File(temp,"mods"); root.mkdirs();
+        ModStore.Mod old=mod(root,"diagnostic",true,false);
+        mod(root,"other",false,false); mod(root,"code",true,true);
+        check(VaultTranslation.legacy(old)&&!VaultTranslation.candidate(old));
+        try { VaultTranslation.importZip(fixture(temp,false),root,TITLE); throw new AssertionError(); } catch(IOException expected) {}
+        check(ModStore.list(root,TITLE).stream().allMatch(m->m.enabled));
+        String selected=VaultTranslation.importZip(fixture(temp,true),root,TITLE);
+        List<ModStore.Mod> mods=ModStore.list(root,TITLE);
+        check(mods.get(0).dir.getName().equals(selected)&&mods.get(0).enabled&&VaultTranslation.candidate(mods.get(0)));
+        check(!mods.get(0).hasSdcard()&&ModStore.enabledAddOnRomfsDirs(mods).containsKey(2));
+        check(mods.stream().filter(m->m.dir.getName().equals("diagnostic")).noneMatch(m->m.enabled));
+        VaultTranslation.select(root,TITLE,null);
+        mods=ModStore.list(root,TITLE);
+        check(VaultTranslation.candidates(mods).stream().noneMatch(m->m.enabled));
+        check(mods.stream().filter(m->m.dir.getName().equals("other")||m.dir.getName().equals("code")).allMatch(m->m.enabled));
+        System.out.println("Vault language ZIP and selection regression checks passed");
     }
 }
