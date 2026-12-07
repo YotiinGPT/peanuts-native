@@ -91,7 +91,7 @@ public final class GamePictures {
         LinearLayout card = PUi.add(body, PUi.listCard(a), 6);
         String cf = frontendOf(mark(from(a, id, "cover"))), bf = frontendOf(mark(from(a, id, "banner")));
         PUi.Setting cover = new PUi.Setting(a, "", "Cover", Haptics.on(Haptics.Word.TICK, v -> coverChoice(a, id, again)))
-                .value(cf != null ? "From " + cf : ownCover(a, id) ? "Your picture" : "From the game").chevron(a);
+                .value(cf != null ? "From " + cf : "vault".equals(mark(from(a, id, "cover"))) ? "Vault cover" : ownCover(a, id) ? "Your picture" : "From the game").chevron(a);
         look(cover.view, "picture");
         card.addView(cover.view);
         String where = ", behind both screens in Game art";
@@ -219,6 +219,20 @@ public final class GamePictures {
      * game" or "Remove") takes the frontend's, read again only when that file changed. A picture that fails to read is left out, the others go on
      */
     static void sync(Context c, List<LibraryScanner.Title> titles, List<Upstream.Entry> list) {
+        // Apply the bundled Vault default on existing and newly imported games, without
+        // overwriting an explicit user cover, frontend image or "From the game" choice.
+        if (VaultStyle.active()) for (LibraryScanner.Title t : games(titles, list)) {
+            String id = t.titleId;
+            if (!"010096F00FF22000".equalsIgnoreCase(id)) continue;
+            try {
+                if (mark(from(c, id, "cover")) == null && !ownCover(c, id) && shown(c, id).isFile()) {
+                    try (InputStream in = c.getAssets().open("vault_bl2_cover.jpg")) {
+                        setCover(c, id, in);
+                        mark(from(c, id, "cover"), "vault");
+                    }
+                }
+            } catch (IOException | RuntimeException e) { Log.w(TAG, "Vault default cover unavailable; keeping original: " + e); }
+        }
         if (PeanutsPrefs.mediaDirs(c).isEmpty()) return;
         List<FrontendMedia.Index> covers = roots(c, FrontendMedia.COVER), banners = roots(c, FrontendMedia.BANNER);
         if (covers.isEmpty()) return;
@@ -227,7 +241,7 @@ public final class GamePictures {
             List<String> names = names(t);
             try {
                 String m = mark(from(c, id, "cover"));
-                if (m == null ? !gameCover(c, id).isFile() : m.startsWith(FRONTEND)) frontend(c, id, t.name, names, true, m, covers);
+                if (m == null ? !gameCover(c, id).isFile() : m.startsWith(FRONTEND) || m.equals("vault")) frontend(c, id, t.name, names, true, m, covers);
                 m = mark(from(c, id, "banner"));
                 if (m == null ? !banner(c, id).isFile() : m.startsWith(FRONTEND)) frontend(c, id, t.name, names, false, m, banners);
             } catch (IOException | RuntimeException e) { Log.w(TAG, "frontend pictures of " + id + ": " + e); }

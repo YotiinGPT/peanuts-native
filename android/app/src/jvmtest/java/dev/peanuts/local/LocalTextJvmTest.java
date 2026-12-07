@@ -13,6 +13,8 @@ public final class LocalTextJvmTest {
         LdnGames.profile = id -> MK8D.equals(id) ? "tested Mario Kart|Wireless Play|race" : "";   // its game.tsv local_play row (test_local_ldn_games.py checks it)
         String[] mk = LdnGames.play(MK8D);
 
+        eq(LocalText.TILE, "Vault Hunters CoOp", "Vault multiplayer tile name");
+
         // P1: the sheet
         eq(LocalText.where("Mario Kart 8 Deluxe"), "Mario Kart 8 Deluxe, on this Wi-Fi", "under the title");
         eq(LocalText.HOST_LINE, "Others on your Wi-Fi join you", "the Host row's line (P1)");

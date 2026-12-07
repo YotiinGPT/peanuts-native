@@ -37,7 +37,7 @@ jobs:
           profile = Path("dm/games/010096F00FF22000")
           archive = profile / "split.zip"
           if not archive.is_file():
-              raise SystemExit("Upload the verified split.zip to dm/games/010096F00FF22000/ on bl2-native before building 0.1.18")
+              raise SystemExit("Upload the verified split.zip to dm/games/010096F00FF22000/ on bl2-native before building 0.1.18.1")
           hashes = {
               "shader_map.tsv": "4dd298cf91abfb47d618f5b0ffee1e6e02cc014f1c5fd87414b39183fa9fa048",
               "shader_pairs.tsv": "ffbd05fbb0e6cfe939c19493e723b454f20b474b0feea9bf324aa6848b036c23",
@@ -269,6 +269,19 @@ jobs:
           C
           cc -std=gnu11 -Wall -Wextra -I dm/host "$RUNNER_TEMP/bl2-fps-test.c" -o "$RUNNER_TEMP/bl2-fps-test"
           "$RUNNER_TEMP/bl2-fps-test"
+      - name: Prepare optional official Borderlands 2 launcher cover
+        run: |
+          set -euo pipefail
+          cover=android/app/src/main/assets/vault_bl2_cover.jpg
+          mkdir -p "$(dirname "$cover")"
+          if curl --fail --location --silent --show-error --retry 2 --connect-timeout 10 --max-time 45 --max-filesize 4194304 'https://assets.2k.com/1a6ngf98576c/656QDZUrK5y03iznSuef5F/3c4727730cffff083f8891b9229231c4/Warchest_OurGames_Borderlands02_828x828px.jpg' -o "$cover.tmp" && python3 -c 'import pathlib,sys; b=pathlib.Path(sys.argv[1]).read_bytes(); assert 1024<len(b)<=4194304 and b[:2]==bytes.fromhex("ffd8") and b[-2:]==bytes.fromhex("ffd9")' "$cover.tmp"; then
+            mv "$cover.tmp" "$cover"
+            sha256sum "$cover"
+            echo 'Official launcher cover prepared.'
+          else
+            rm -f "$cover.tmp"
+            echo '::warning::Official cover unavailable; the original game cover remains in use.'
+          fi
       - name: Verify Vault branding source and visual-only change
         run: |
           python - <<'PY'
@@ -302,7 +315,7 @@ jobs:
           assert '"pt-BR"' in locale and '"en"' in locale and "a.recreate()" in locale
           assert "VaultLocale.choose(a)" in (src / "LibrarySettings.java").read_text()
           assert 'r("App language", "language")' in (src / "SettingsSections.java").read_text()
-          assert json.loads((base / "peanuts_games.json").read_text())["app_version"] == "0.1.18-alpha"
+          assert json.loads((base / "peanuts_games.json").read_text())["app_version"] == "0.1.18.1-alpha"
           print(f"Validated {len(words)} Brazilian Portuguese UI translations and language selector.")
           PY
       - name: Test selective texture filtering eligibility
@@ -341,7 +354,7 @@ jobs:
           set -euo pipefail
           log="$RUNNER_TEMP/bl2-gradle.log"
           for attempt in 1 2 3; do
-            if bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.18-alpha -PnxVersionCode="$((1000000 + GITHUB_RUN_NUMBER))" '-PnxLabel=Vault Native' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage" 2>&1 | tee "$log"; then
+            if bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.18.1-alpha -PnxVersionCode="$((1000000 + GITHUB_RUN_NUMBER))" '-PnxLabel=Vault Native' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage" 2>&1 | tee "$log"; then
               exit 0
             fi
             if ! grep -Eqi 'status code 429|HTTP[^[:alnum:]]*429|Too Many Requests' "$log" || [ "$attempt" -eq 3 ]; then
@@ -412,12 +425,15 @@ jobs:
             echo "Expected one APK, found ${#apks[@]}"
             exit 1
           fi
-          tag="bl2-v0.1.18-alpha-build.${GITHUB_RUN_NUMBER}"
-          asset="Vault-Native-v0.1.18-alpha.apk"
+          tag="bl2-v0.1.18.1-alpha-build.${GITHUB_RUN_NUMBER}"
+          asset="Vault-Native-v0.1.18.1-alpha.apk"
           cp "${apks[0]}" "$asset"
           sha256sum "$asset" > "$asset.sha256"
           cat > "$RUNNER_TEMP/vault-release-notes.md" <<EOF
           ## English — What's new
+
+          - Renamed the local multiplayer tile to Vault Hunters CoOp. No networking protocol changes.
+          - New default launcher cover using official Borderlands 2 artwork when available at build time. Existing personal covers, frontend pictures and the original-cover option remain intact.
 
           Adds opt-in Graphics > Visual enhancement > Enhanced texture filtering: selective 2x anisotropy on compatible block-compressed sRGB color views. No higher-resolution assets or additional rendering passes. Actual performance and image quality need device A/B tests. Keeps the native Skip Intro hotfix and embedded Rev4. Fixes optional Graphics > Startup > Skip intro videos: the previous command-line flag was received but did not skip the videos on device. Uses a verified-build guarded native early return from GameThreadInitiateStartupSequence. Experimental, off by default for new installs; existing preference retained. No video assets shipped. FastTravelAnywhere is documented but not enabled pending UE3 object-property patch validation. Brazilian Portuguese localization (Rev4), revised and integrated into Vault Native for the base game and Commander Lilith, is bundled in the APK and enabled by default. Game options selects Portuguese or original English; no external ZIP or manual import. Existing translation-only mods are ignored at launch. Same package and signing key; original NUP, saves and shaders unchanged. Original translation credits are preserved in the bundled resource.
 
@@ -426,6 +442,8 @@ jobs:
 
           ## Português — Novidades
 
+          - Aba de multiplayer local renomeada para Vault Hunters CoOp, sem mudanças no protocolo.
+          - Nova capa padrão do launcher com arte oficial de Borderlands 2, quando disponível na compilação. Capas pessoais e a opção de restaurar a original são preservadas.
           - Filtragem anisotrópica seletiva 2x, opcional, em Graphics > Visual enhancement, sem aumentar a resolução das texturas nem adicionar etapas de renderização.
           - Correção experimental do Skip Intro por patch nativo ARM64, desativado por padrão em novas instalações.
           - Localização em português brasileiro (Rev4), revisada e integrada ao Vault Native para o jogo base e Commander Lilith, incluída no APK e ativada por padrão.
@@ -443,7 +461,7 @@ jobs:
           else
             gh release create "$tag" "$asset" "$asset.sha256" \
               --target "$GITHUB_SHA" --prerelease --latest=false \
-              --title "Vault Native v0.1.18 Alpha" \
+              --title "Vault Native v0.1.18.1 Alpha" \
               --notes-file "$RUNNER_TEMP/vault-release-notes.md"
           fi
       - name: Explain release publication failure

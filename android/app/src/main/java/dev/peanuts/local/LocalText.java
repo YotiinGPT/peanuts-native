@@ -9,7 +9,7 @@ public final class LocalText {
 
     public static final String PLAY_TOGETHER = "Play together";
     /** The game page's tile (GamePage), after the game's areas, and what the bottom screen says about it */
-    public static final String TILE = "Peanuts Local", TILE_LINE = "Play together on this Wi-Fi",
+    public static final String TILE = "Vault Hunters CoOp", TILE_LINE = "Play together on this Wi-Fi",
             TILE_TEXT = "Play this game with others on the same Wi-Fi: host a room, or join one nearby. Every device plays its own copy with its own save.";
     public static final String HOST = "Host a room", HOST_LINE = "Others on your Wi-Fi join you";
     public static final String JOIN = "Join a room";
