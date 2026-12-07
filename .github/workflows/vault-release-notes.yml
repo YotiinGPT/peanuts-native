@@ -4,7 +4,6 @@ on:
     branches: [bl2-builtin-ptbr]
     paths:
       - '.github/workflows/vault-release-notes.yml'
-      - 'docs/vault-release-notes/**'
   workflow_dispatch:
 permissions:
   contents: write
@@ -13,11 +12,29 @@ jobs:
     if: github.ref == 'refs/heads/bl2-builtin-ptbr'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Correct existing release descriptions only
+      - name: Update descriptions only and verify published content
         env:
           GH_TOKEN: ${{ secrets.VAULT_RELEASE_TOKEN || github.token }}
           GH_REPO: ${{ github.repository }}
-        run: bash peanuts/scripts/vault-refresh-release-notes.sh
+        run: |
+          python3 - <<'PY'
+          import json, subprocess, tempfile, pathlib
+          records = json.loads("[{\"tag\":\"bl2-v0.1.18.2-alpha-build.39\",\"notes\":\"## English — What's new\\n\\n- Manual achievement popup preview in the in-game menu. Centered orange-bordered card, Vault emblem and short fade/scale animation.\\n- Visual test only: no actual unlock, progress change or audio.\\n\\n## Português — Novidades\\n\\n- Prévia manual de conquista no menu durante o jogo. Cartão centralizado com borda laranja, símbolo da Vault e animação breve.\\n- Apenas teste visual: sem desbloqueio real, alteração de progresso ou áudio.\\n\\n### Testing / Testes\\n\\nExperimental build for POCO F7 (Snapdragon 8s Gen 4, Adreno 825), BL2 GOTY 1.0.2. Device validation is pending unless separately documented. / Compilação experimental; validação no aparelho pendente salvo resultado documentado.\\n\\nBuild #39 — https://github.com/YotiinGPT/peanuts-native/actions/runs/47892713606\\n\"},{\"tag\":\"bl2-v0.1.18.3-alpha-build.40\",\"notes\":\"## English — What's new\\n\\n- Dedicated Achievements tile on the game page, accessible before launching BL2. Displays progress out of 75 achievements, grouped by the base game and DLCs, with hidden spoilers and a 100% completion reward.\\n- Manual popup preview moved to the top center. Slide/fade entrance (420 ms) and exit (260 ms), achievement icon and system animation preference respected.\\n- Achievement labels follow the app language, independent of game language.\\n- Steam-hosted achievement artwork prepared at build time when available, with neutral fallback. Full artwork coverage is not confirmed.\\n- Actual gameplay unlock detection and audio are not yet implemented. The test button remains available.\\n\\n## Português — Novidades\\n\\n- Aba própria de conquistas na página do jogo, acessível antes de iniciar BL2. Progresso de 75 conquistas, grupos por jogo base e DLCs, spoilers ocultos e recompensa de 100%.\\n- Prévia manual deslocada para o topo central. Entrada em slide/fade (420 ms), saída (260 ms), ícone e respeito às preferências de animação do sistema.\\n- Textos das conquistas seguem o idioma do aplicativo, independentemente do idioma do jogo.\\n- Arte original hospedada na Steam preparada durante a compilação quando disponível; ícone neutro como alternativa. Cobertura integral ainda não confirmada.\\n- Desbloqueio real e áudio ainda pendentes. Botão de teste mantido.\\n\\n### Testing / Testes\\n\\nExperimental build for POCO F7 (Snapdragon 8s Gen 4, Adreno 825), BL2 GOTY 1.0.2. Device validation is pending unless separately documented. / Compilação experimental; validação no aparelho pendente salvo resultado documentado.\\n\\nBuild #40 — https://github.com/YotiinGPT/peanuts-native/actions/runs/47896360386\\n\"},{\"tag\":\"bl2-v0.1.18.4-alpha-build.41\",\"notes\":\"## English — What's new\\n\\n- Dedicated save backup directory: Download/Vault Native/Save Backups/Borderlands 2.\\n- Launcher and in-game backups use the same destination policy, including existing safety backups where eligible.\\n- Existing backups remain discoverable; no migration or deletion.\\n- App-storage fallback and ZIP export when shared storage access is unavailable.\\n- Original save paths and verified copy/restore routines are preserved. No periodic gameplay backup added.\\n\\n## Português — Novidades\\n\\n- Pasta exclusiva de backups: Download/Vault Native/Save Backups/Borderlands 2.\\n- Backups do launcher e do menu durante o jogo usam o mesmo destino, inclusive as cópias de segurança existentes quando aplicáveis.\\n- Backups antigos continuam disponíveis; sem migração ou exclusão.\\n- Alternativa no armazenamento do aplicativo e exportação ZIP quando faltar acesso ao armazenamento compartilhado.\\n- Caminhos dos saves originais e verificação de cópia/restauração preservados. Sem backups periódicos durante o jogo.\\n\\n### Testing / Testes\\n\\nExperimental build for POCO F7 (Snapdragon 8s Gen 4, Adreno 825), BL2 GOTY 1.0.2. Device validation is pending unless separately documented. / Compilação experimental; validação no aparelho pendente salvo resultado documentado.\\n\\nBuild #41 — https://github.com/YotiinGPT/peanuts-native/actions/runs/47898846188\\n\"},{\"tag\":\"bl2-v0.1.18.5-alpha-build.42\",\"notes\":\"## English — What's new\\n\\n- Saves > Manage backups: browse existing backup copies with date, size and storage location.\\n- Copy or move backups between Downloads and app storage; validate the destination before removing the source.\\n- Import a ZIP or save folder into the backup library without restoring the active save.\\n- Export selected backups as verified ZIP files; delete selected backup copies only after confirmation.\\n- External import/export uses Android's document picker. Legacy backups remain visible when accessible.\\n- Actual achievement unlock detection remains pending; the manual test popup is retained.\\n\\n## Português — Novidades\\n\\n- Saves > Gerenciar backups: visualizar cópias existentes com data, tamanho e localização.\\n- Copiar ou mover backups entre Downloads e armazenamento do app; verificar o destino antes de remover a origem.\\n- Importar ZIP ou pasta de save à biblioteca de backups sem restaurar o save ativo.\\n- Exportar backups selecionados em ZIP verificado; excluir cópias somente após confirmação.\\n- Importação/exportação externa usa o seletor de documentos do Android. Backups antigos continuam visíveis quando acessíveis.\\n- Desbloqueio automático de conquistas ainda pendente; botão de teste mantido.\\n\\n### Testing / Testes\\n\\nExperimental build for POCO F7 (Snapdragon 8s Gen 4, Adreno 825), BL2 GOTY 1.0.2. Device validation is pending unless separately documented. / Compilação experimental; validação no aparelho pendente salvo resultado documentado.\\n\\nBuild #42 — https://github.com/YotiinGPT/peanuts-native/actions/runs/47899382484\\n\"}]")
+          errors = []
+          for record in records:
+              tag, notes = record["tag"], record["notes"]
+              try:
+                  body = json.loads(subprocess.check_output(["gh","release","view",tag,"--json","body"], text=True))["body"]
+                  if body.strip() != notes.strip():
+                      with tempfile.TemporaryDirectory() as d:
+                          f = pathlib.Path(d) / "notes.md"
+                          f.write_text(notes,encoding="utf-8")
+                          subprocess.run(["gh","release","edit",tag,"--notes-file",str(f)],check=True)
+                  actual = json.loads(subprocess.check_output(["gh","release","view",tag,"--json","body"], text=True))["body"]
+                  assert actual.strip() == notes.strip(), tag
+                  print(tag + ": published notes verified")
+              except Exception as e:
+                  errors.append(tag + ": " + str(e))
+          if errors:
+              raise SystemExit("\n".join(errors))
+          PY
