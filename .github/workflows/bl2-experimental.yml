@@ -37,7 +37,7 @@ jobs:
           profile = Path("dm/games/010096F00FF22000")
           archive = profile / "split.zip"
           if not archive.is_file():
-              raise SystemExit("Upload the verified split.zip to dm/games/010096F00FF22000/ on bl2-native before building 0.1.18.6")
+              raise SystemExit("Upload the verified split.zip to dm/games/010096F00FF22000/ on bl2-native before building 0.1.18.7")
           hashes = {
               "shader_map.tsv": "4dd298cf91abfb47d618f5b0ffee1e6e02cc014f1c5fd87414b39183fa9fa048",
               "shader_pairs.tsv": "ffbd05fbb0e6cfe939c19493e723b454f20b474b0feea9bf324aa6848b036c23",
@@ -282,7 +282,7 @@ jobs:
             rm -f "$cover.tmp"
             echo '::warning::Official cover unavailable; the original game cover remains in use.'
           fi
-      - name: Prepare and verify Steam achievement artwork
+      - name: Prepare and verify all 75 achievement icons
         run: |
           python3 -c 'import PIL' || python3 -m pip install --disable-pip-version-check Pillow
           python3 peanuts/scripts/vault-achievement-art.py
@@ -290,7 +290,7 @@ jobs:
           from pathlib import Path
           from PIL import Image
           files=list(Path("android/app/src/main/assets/vault_achievements").glob("*.png"))
-          assert 0 < len(files) <= 75, "No artwork or unexpected count"
+          assert len(files) == 75, "Expected all 75 verified artwork files"
           for p in files:
               with Image.open(p) as im:
                   assert im.width == im.height and 32 <= im.width <= 128
@@ -311,7 +311,7 @@ jobs:
           java -cp "$d" dev.nxnative.android.VaultSavePathsCheck
       - name: Embed exact bilingual release notes
         run: |
-          cp docs/vault-release-notes/0.1.18.6.md android/app/src/main/assets/vault_release_notes.md
+          cp docs/vault-release-notes/0.1.18.7.md android/app/src/main/assets/vault_release_notes.md
       - name: Test Vault achievement catalog and read-only progress
         run: |
           d="$RUNNER_TEMP/vault-achievements"
@@ -354,7 +354,7 @@ jobs:
           assert '"pt-BR"' in locale and '"en"' in locale and "a.recreate()" in locale
           assert "VaultLocale.choose(a)" in (src / "LibrarySettings.java").read_text()
           assert 'r("App language", "language")' in (src / "SettingsSections.java").read_text()
-          assert json.loads((base / "peanuts_games.json").read_text())["app_version"] == "0.1.18.6-alpha"
+          assert json.loads((base / "peanuts_games.json").read_text())["app_version"] == "0.1.18.7-alpha"
           print(f"Validated {len(words)} Brazilian Portuguese UI translations and language selector.")
           PY
       - name: Test selective texture filtering eligibility
@@ -393,7 +393,7 @@ jobs:
           set -euo pipefail
           log="$RUNNER_TEMP/bl2-gradle.log"
           for attempt in 1 2 3; do
-            if bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.18.6-alpha -PnxVersionCode="$((1000000 + GITHUB_RUN_NUMBER))" '-PnxLabel=Vault Native' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage" 2>&1 | tee "$log"; then
+            if bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.18.7-alpha -PnxVersionCode="$((1000000 + GITHUB_RUN_NUMBER))" '-PnxLabel=Vault Native' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage" 2>&1 | tee "$log"; then
               exit 0
             fi
             if ! grep -Eqi 'status code 429|HTTP[^[:alnum:]]*429|Too Many Requests' "$log" || [ "$attempt" -eq 3 ]; then
@@ -414,7 +414,7 @@ jobs:
               from pathlib import Path
               expected={p.name for p in Path("android/app/src/main/assets/vault_achievements").glob("*.png")}
               packaged={n.rsplit("/",1)[-1] for n in z.namelist() if n.startswith("assets/vault_achievements/") and n.endswith(".png")}
-              assert expected and packaged==expected, (len(expected),len(packaged))
+              assert len(expected)==75 and packaged==expected, (len(expected),len(packaged))
               print(f"APK artwork coverage: {len(packaged)}/75")
               data=z.read("assets/vault_ptbr_rev4.dat")
               assert hashlib.sha256(data).hexdigest()=="e3d811dea6f656bc930e8d7cc0e8bc55099d8f7c91ed362d1c61b6d80fb042ac"
@@ -472,22 +472,22 @@ jobs:
             echo "Expected one APK, found ${#apks[@]}"
             exit 1
           fi
-          tag="bl2-v0.1.18.6-alpha-build.${GITHUB_RUN_NUMBER}"
-          asset="Vault-Native-v0.1.18.6-alpha.apk"
+          tag="bl2-v0.1.18.7-alpha-build.${GITHUB_RUN_NUMBER}"
+          asset="Vault-Native-v0.1.18.7-alpha.apk"
           cp "${apks[0]}" "$asset"
           sha256sum "$asset" > "$asset.sha256"
-          version="0.1.18.6"
+          version="0.1.18.7"
           notes="docs/vault-release-notes/$version.md"
           test -s "$notes"
           cp "$notes" "$RUNNER_TEMP/vault-release-notes.md"
           printf '\nBuild #%s — https://github.com/%s/actions/runs/%s\n' "$GITHUB_RUN_NUMBER" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> "$RUNNER_TEMP/vault-release-notes.md"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "$asset" "$asset.sha256" --clobber
-            gh release edit "$tag" --notes-file "$RUNNER_TEMP/vault-release-notes.md" --title "Vault Native v0.1.18.6 Alpha"
+            gh release edit "$tag" --notes-file "$RUNNER_TEMP/vault-release-notes.md" --title "Vault Native v0.1.18.7 Alpha"
           else
             gh release create "$tag" "$asset" "$asset.sha256" \
               --target "$GITHUB_SHA" --prerelease --latest=false \
-              --title "Vault Native v0.1.18.6 Alpha" \
+              --title "Vault Native v0.1.18.7 Alpha" \
               --notes-file "$RUNNER_TEMP/vault-release-notes.md"
           fi
       - name: Repair older published notes without changing assets
