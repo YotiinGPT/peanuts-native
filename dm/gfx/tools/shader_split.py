@@ -4551,6 +4551,7 @@ def posix_rel(path, root):   # a file's path in the RomFS, with '/' on every sys
 def scan_batch(jobs):   # scan_file over a batch of jobs, in a pool worker
     return [scan_file(j) for j in jobs]
 
+LOW_RAM = os.environ.get('DM_SPLIT_LOW_RAM') == '1'   # opt-in for constrained preparation hosts
 SPILL = int(os.environ.get('DM_SPLIT_SPILL', 32 << 20))   # bytes: a worker's pickled result larger than this comes back through a file (scan_batch_spilled)
 
 def scan_batch_spilled(jobs):
@@ -4558,6 +4559,15 @@ def scan_batch_spilled(jobs):
     The pool sends a worker's result back through a pipe in one write; on Windows a write of a very large result (one archive's shaders, hundreds of MB)
     fails with WinError 87 (ERROR_INVALID_PARAMETER) in multiprocessing's PipeConnection, and the split stopped (Pokemon Pokopia, issue #202).
     unspill reads it back in the parent and deletes the file"""
+    if LOW_RAM:
+        # Avoid allocating a second, potentially very large, serialized copy in memory.
+        import tempfile
+        fd, path = tempfile.mkstemp(prefix='dm_split_', suffix='.pkl')
+        try:
+            with os.fdopen(fd, 'wb') as f: pickle.dump(scan_batch(jobs), f, protocol=pickle.HIGHEST_PROTOCOL)
+        except BaseException:
+            _remove(path); raise
+        return 'f', path
     data = pickle.dumps(scan_batch(jobs), protocol=pickle.HIGHEST_PROTOCOL)
     if len(data) <= SPILL: return 'b', data
     import tempfile
@@ -4622,6 +4632,7 @@ class ScanCache:
 
     def __init__(self, d, digest=''):
         self.d, self.have, self.new, self.seq, self.last, self.checked = d, {}, {}, 0, time.monotonic(), False
+        self.blobs = {} if LOW_RAM else None
         if not d: return
         try: self._open(d, digest)
         except OSError as e: self._off(e)
@@ -4648,9 +4659,21 @@ class ScanCache:
             except Refused as e:   # a class the allow-list does not know: a planted file, or a result type ResultUnpickler must learn. Said, never silent
                 print(f'[RED] {os.path.join(d, f)}: {e}; the file is dropped and its files are scanned again', flush=True)
                 _remove(os.path.join(d, f)); continue
+            except MemoryError:
+                raise   # resource exhaustion is not proof of a corrupt resume entry
             except Exception:   # cut by a reboot: its jobs are scanned again
                 _remove(os.path.join(d, f)); continue
+            self.compact(part.values())
             self.have.update(part); self.seq = max(self.seq, int(stem) + 1)
+
+    def compact(self, results):
+        # Intern exact bytes only; keep each shader's source, stage and metadata.
+        if self.blobs is None: return results
+        intern = self.blobs.setdefault
+        for _, uniq, _, _ in results:
+            for key, (where, st, ctl, code, meta) in uniq.items():
+                uniq[key] = (where, st, intern(ctl, ctl), intern(code, code), meta)
+        return results
 
     def _off(self, e):
         print(f'[RED] the split cannot keep its results in {self.d} ({e}): it goes on, but a stop will start it over', flush=True)
@@ -4780,8 +4803,26 @@ def pooled(ex, jobs, total, start=0, chunk=1, cache=None, pn=None):   # PEANUTS:
             global AT
             for first, b in todo:
                 AT = (done, total)
-                kept[first] = r = scan_batch(b); cache.add(first, r); done += len(b)
+                kept[first] = r = cache.compact(scan_batch(b)); cache.add(first, r); done += len(b)
                 if done == start + len(jobs) or time.monotonic() - shown >= 0.5: print(f'progress: {done}/{total}', flush=True); shown = time.monotonic()
+        elif LOW_RAM:
+            # Limit in-flight batches, including completed results awaiting consumption.
+            work = iter(todo)
+            pending = {}
+            def submit_one():
+                item = next(work, None)
+                if item is not None:
+                    first, b = item
+                    pending[ex.submit(scan_batch_spilled, b)] = first
+            for _ in range(2): submit_one()
+            while pending:
+                finished, _ = cf.wait(pending, timeout=0.5, return_when=cf.FIRST_COMPLETED)
+                for f in finished:
+                    first = pending.pop(f)
+                    kept[first] = r = cache.compact(unspill(f.result()))
+                    cache.add(first, r); done += len(r)
+                    submit_one()
+                if not pending or time.monotonic() - shown >= 0.5: print(f'progress: {done}/{total}', flush=True); shown = time.monotonic()
         else:
             futures = {ex.submit(scan_batch_spilled, b): first for first, b in todo}
             pending = set(futures)
@@ -5192,15 +5233,19 @@ def split_tables(results, big, files, dumps, J, common, zdicts, cache, targeted=
     targeted: Fallback when a Unity serialized file wants a type tree, which a bundle the scan left out may lend. direct: the files read at their recorded containers (direct_targets, DIRECT)"""
     keys = {}
     # First pass: every file; Unity bundles carry type trees, and the Shader trees are collected on the way. Second pass: Unity serialized files without type trees are scanned again with the borrowed trees
-    pnm = pn_split()   # PEANUTS: split_reuse.py (issue #120): the plain files' kept results
+    if LOW_RAM:
+        J = min(J, 2)
+        cache = cache or ScanCache(None)
+    batch = 1 if LOW_RAM else 16
+    pnm = None if LOW_RAM else pn_split()   # the constrained mode uses the resumable ScanCache
     pn = pnm.Context(common, zdicts, direct, KEEP, digest_sources(), ResultUnpickler) if pnm else None   # PEANUTS
     with pool(J, common, {}, zdicts, direct) as ex:   # PEANUTS: direct param above
         n = len(big) + len(files)
         results += pooled(ex, big, n, cache=cache)   # PEANUTS begin: the files with pn; when a file scanned to check differs, all of them scanned again
-        try: results += pooled(ex, files, n, len(big), chunk=16, cache=cache, pn=pn)
+        try: results += pooled(ex, files, n, len(big), chunk=batch, cache=cache, pn=pn)
         except Exception as e:
             if not (pnm and isinstance(e, pnm.Stale)): raise
-            pn.forget(cache); results += pooled(ex, files, n, len(big), chunk=16, cache=cache)   # PEANUTS end
+            pn.forget(cache); results += pooled(ex, files, n, len(big), chunk=batch, cache=cache)   # PEANUTS end
     stage('sorting the shaders found')
     trees, defer = {}, []
     for rel, uniq, pr, extra in results:
