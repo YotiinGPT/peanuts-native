@@ -4861,6 +4861,16 @@ def save(out, paths):
             if p and os.path.isfile(p): shutil.copyfile(p, os.path.join(d, 'final.' + os.path.basename(p)))
 # PEANUTS end
 
+def dlc_source_name(romfs):
+    """Keep distinct add-on roots distinct when the package selector ends in romfs."""
+    name = os.path.basename(os.path.normpath(romfs))
+    if parts := nup.split(romfs):
+        selector = parts[1].split('/')
+        if len(selector) >= 2 and selector[0] == 'addon' and selector[1]:
+            return selector[1].lower()
+    return name.removesuffix('.img') if is_image(romfs) else name
+
+
 def split_once():   # PEANUTS: was main(); its outputs are written by save
     romfs_l, main_l, pkg, mapout, factsout = sys.argv[1:6]
     pairsout = sys.argv[6] if len(sys.argv) > 6 else None
@@ -4925,8 +4935,7 @@ def split_once():   # PEANUTS: was main(); its outputs are written by save
             if nm not in v1_names: found += ue_shaders(open(os.path.join(ued, nm), 'rb').read(), f'/ue_shaders/{nm}')   # PEANUTS: v1_names were taken above
         results.append(('main', last_entries(found), var_pairs(found), {}))
     for romfs in dlc_v:
-        name = os.path.basename(os.path.normpath(romfs))
-        tag = 'aoc/' + (name.removesuffix('.img') if is_image(romfs) else name)
+        tag = 'aoc/' + dlc_source_name(romfs)
         files += sorted(((os.path.join(dp, f), tag + '/' + posix_rel(os.path.join(dp, f), romfs)) for dp, _, fs in os.walk(romfs) for f in fs), key=lambda t: t[1])   # by the '/' path: the same order on every system
     zdicts = {k: v for r in romfs_v + dlc_v for k, v in zs_dicts(r).items()}   # Tears of the Kingdom's zstd dictionaries (zs_dicts)
     J = int(os.environ.get('J', '8'))
