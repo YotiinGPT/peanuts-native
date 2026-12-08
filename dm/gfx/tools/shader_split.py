@@ -4672,7 +4672,8 @@ class ScanCache:
         intern = self.blobs.setdefault
         for _, uniq, _, _ in results:
             for key, (where, st, ctl, code, meta) in uniq.items():
-                uniq[key] = (where, st, intern(ctl, ctl), intern(code, code), meta)
+                uniq[key] = (where, st, intern(ctl, ctl) if isinstance(ctl, bytes) else ctl,
+                             intern(code, code) if isinstance(code, bytes) else code, meta)
         return results
 
     def _off(self, e):
