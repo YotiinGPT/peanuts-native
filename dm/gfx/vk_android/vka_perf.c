@@ -130,7 +130,13 @@ static void efficiency_window(double fps, double gpu90, double span90, double re
         int old = g_eff.enabled;
         int mode = VKA_ENV("DM_VK_ADPF_EFFICIENT", 0);
         if (!mode) { g_eff = (vkeff_state){0}; }
-        else if (mode == 2) vkeff_step2(&g_eff, g_target / 1e6, fps, gpu90, span90, record_ms, samples);
+        else if (mode == 2) {
+            unsigned block = vkeff_block2(g_target / 1e6, fps, gpu90, span90, record_ms, samples);
+            vkeff_step2(&g_eff, g_target / 1e6, fps, gpu90, span90, record_ms, samples);
+            if (samples >= 60 && !g_eff.enabled && VKA_ENV("DM_VK_EFF_DIAG", 0))
+                VLOG("Vault ADPF entry: blocked=%#x (invalid=1 fps=2 gpu=4 span=8 record=16), good windows=%d, fps %.2f GPU %.2f span %.2f record %.2f ms",
+                    block, g_eff.good, fps, gpu90, span90, record_ms);
+        }
         else vkeff_step(&g_eff, g_target / 1e6, fps, gpu90, span90, record_ms, samples);
         if (old != g_eff.enabled) {
             int r = H.efficiency(g_s, g_eff.enabled != 0);
@@ -325,9 +331,13 @@ static void pace_tick(double period_s) {
     if (VKA_ENV("DM_VK_ADPF_EFFICIENT", 0)) efficiency_window(nf / s, gp90, sp90, rm, samples);
     else efficiency_window(0, 0, 0, 0, 0);
     // Only tune the 60-fps window; the existing thermal cap and all synchronization remain unchanged.
-    if (VKA_ENV("DM_VK_ENC_ADAPTIVE", 0) && wfps == 60 && th < 3)
-        vka_adaptive_step(&adaptive, nf / s, gp90, sp90, rm, samples);
-    else adaptive = (vka_adaptive){0};
+    int enc_policy = VKA_ENV("DM_VK_ENC_ADAPTIVE", 0);
+    static int previous_policy;
+    if (previous_policy != enc_policy) { adaptive = (vka_adaptive){0}; previous_policy = enc_policy; }
+    if (enc_policy && wfps == 60 && th < 3) {
+        if (enc_policy == 2) vka_adaptive_step2(&adaptive, nf / s, gp90, sp90, rm, samples);
+        else vka_adaptive_step(&adaptive, nf / s, gp90, sp90, rm, samples);
+    } else adaptive = (vka_adaptive){0};
     int previous = atomic_exchange_explicit(&g_adaptive_encoder, adaptive.mode, memory_order_relaxed);
     if (previous != adaptive.mode) VLOG("Vault encoder policy %s: %.1f fps, GPU p90 %.1f ms, span p90 %.1f ms, record %.1f ms",
         adaptive.mode == VKA_ENC_PRESSURE ? "pressure" : adaptive.mode == VKA_ENC_ECO ? "eco" : "normal", nf/s, gp90, sp90, rm);

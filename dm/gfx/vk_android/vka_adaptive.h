@@ -3,7 +3,7 @@
 #include "vka_efficiency.h"
 /* A policy only: the existing encoder keeps all command order and flushes. */
 enum { VKA_ENC_NORMAL, VKA_ENC_PRESSURE, VKA_ENC_ECO };
-typedef struct { int mode, good; } vka_adaptive;
+typedef struct { int mode, good, bad; } vka_adaptive;
 static inline int vka_window_valid(double fps, double gpu90, double span90, double rec, int samples) {
     return samples >= 60 && fps > 0 && fps <= 240 &&
            gpu90 > 0 && gpu90 <= 1000 && span90 > 0 && span90 <= 1000 &&
@@ -17,6 +17,30 @@ static inline int vka_adaptive_step(vka_adaptive *s, double fps, double gpu90, d
         if (s->good >= 2) s->mode=VKA_ENC_ECO;
         else s->mode=VKA_ENC_NORMAL;
     } else { s->mode=VKA_ENC_NORMAL; s->good=0; }
+    return s->mode;
+}
+/* V2: a long recording-to-GPU-end span is evidence of pipeline latency,
+ * not by itself a missed present. Do not shrink batches for healthy delivered
+ * FPS, or when GPU time suggests a GPU-bound window. Require two consecutive
+ * CPU-pressure windows (one for a severe FPS drop). Leave pressure immediately
+ * when the actual delivered rate recovers. Eco retains the original strict
+ * two-window entry conditions. No resource ordering changes. */
+static inline int vka_adaptive_step2(vka_adaptive *s, double fps, double gpu90, double span90, double rec, int samples) {
+    if (!vka_window_valid(fps,gpu90,span90,rec,samples)) {
+        *s=(vka_adaptive){0}; return s->mode;
+    }
+    int cpu_pressure=fps<58.8 && gpu90<=12.5 && (rec>8.5 || span90>18.5);
+    if (cpu_pressure) {
+        s->good=0;
+        if (s->bad<2) ++s->bad;
+        s->mode=(fps<55.0 || s->bad>=2) ? VKA_ENC_PRESSURE : VKA_ENC_NORMAL;
+    } else {
+        s->bad=0;
+        if (fps>=59.4 && gpu90<=12.0 && span90<=16.67 && rec<=8.0) {
+            if (s->good<2) ++s->good;
+            s->mode=s->good>=2 ? VKA_ENC_ECO : VKA_ENC_NORMAL;
+        } else { s->good=0; s->mode=VKA_ENC_NORMAL; }
+    }
     return s->mode;
 }
 static inline int vka_adaptive_batch(int mode, int batch) {
@@ -39,6 +63,20 @@ static inline int vkeff_step2(vkeff_state *s, double budget, double fps, double 
     else if (good) { if (++s->good >= 2) { s->enabled=1; s->good=0; } }
     else s->good=0;
     return s->enabled;
+}
+/* Diagnostic bitmask only. These are the SAME entry thresholds as step2;
+ * never make the hint eligible merely to improve a benchmark. */
+enum { VKEFF_BLOCK_INVALID=1, VKEFF_BLOCK_FPS=2, VKEFF_BLOCK_GPU=4,
+       VKEFF_BLOCK_SPAN=8, VKEFF_BLOCK_RECORD=16 };
+static inline unsigned vkeff_block2(double budget, double fps, double gpu90, double span90, double rec, int samples) {
+    if (!(budget>=16.0 && budget<=17.5) || !vka_window_valid(fps,gpu90,span90,rec,samples))
+        return VKEFF_BLOCK_INVALID;
+    unsigned mask=0;
+    if (fps*budget/1000.0<.99) mask|=VKEFF_BLOCK_FPS;
+    if (gpu90>budget*.75) mask|=VKEFF_BLOCK_GPU;
+    if (span90>budget*1.05) mask|=VKEFF_BLOCK_SPAN;
+    if (rec>budget*.65) mask|=VKEFF_BLOCK_RECORD;
+    return mask;
 }
 static inline int vkeff_fast_bad(double budget, double elapsed) {
     return !(budget>=16.0 && budget<=17.5) || elapsed>budget*2.5;

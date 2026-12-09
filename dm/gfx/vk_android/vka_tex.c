@@ -2683,22 +2683,34 @@ cut:;
     // A piece that could not be deswizzled ends the upload there, as on the serial path: the pieces before it are copied, it and those after it are not
     if (fail) VRED_ONCE("texture serial %llu format %#x target %d: no CPU deswizzle", (unsigned long long)t->serial, d->format, d->target);
     uint64_t bytes = 0;
-    // Each piece is a different mip/layer. Coalesce only adjacent regions sharing
-    // the same source VkBuffer and destination image/layout. No barriers removed,
-    // no reordering, no change to uploaded bytes; stop at the same first bad piece.
-    VkBufferImageCopy regions[16]; uint32_t nr = 0; VkBuffer source = VK_NULL_HANDLE;
-    uint32_t cap_regions = VKA_ENV("DM_VK_UPLOAD_BATCH", 0) ? 16u : 1u;
-    for (uint32_t i = 0; i < k; i++) {
-        piece_t *q = &pc[i];
-        if (atomic_load(&q->bad)) break;
-        if (nr && (source != q->s.buf || nr == cap_regions)) {
-            vk.vkCmdCopyBufferToImage(cb, source, im->img, VK_IMAGE_LAYOUT_GENERAL, nr, regions); nr = 0;
+    // Separate from upstream DM_VK_UPLOAD_BATCH (first-content upload submissions).
+    // Default to the proven build 50 path; region grouping remains opt-in for A/B.
+    if (!VKA_ENV("DM_VK_COPY_REGIONS", 0)) {
+        for (uint32_t i = 0; i < k; i++) {
+            piece_t *q = &pc[i];
+            if (atomic_load(&q->bad)) break;
+            VkBufferImageCopy c = {q->s.off, q->bx * f->bw, q->by * f->bh, {im->aspect, q->lv, q->ly, 1}, {0, 0, 0}, {q->w, q->h, q->z}};
+            vk.vkCmdCopyBufferToImage(cb, q->s.buf, im->img, VK_IMAGE_LAYOUT_GENERAL, 1, &c);
+            bytes += q->pitch * q->by * q->z;
         }
-        source = q->s.buf;
-        regions[nr++] = (VkBufferImageCopy){q->s.off, q->bx * f->bw, q->by * f->bh, {im->aspect, q->lv, q->ly, 1}, {0, 0, 0}, {q->w, q->h, q->z}};
-        bytes += q->pitch * q->by * q->z;
+    } else {
+        // Each piece is a different mip/layer. Coalesce only adjacent regions sharing
+        // the same source VkBuffer and destination image/layout. No barriers removed,
+        // no reordering, no change to uploaded bytes; stop at the same first bad piece.
+        VkBufferImageCopy regions[16]; uint32_t nr = 0; VkBuffer source = VK_NULL_HANDLE;
+        const uint32_t cap_regions = 16u;
+        for (uint32_t i = 0; i < k; i++) {
+            piece_t *q = &pc[i];
+            if (atomic_load(&q->bad)) break;
+            if (nr && (source != q->s.buf || nr == cap_regions)) {
+                vk.vkCmdCopyBufferToImage(cb, source, im->img, VK_IMAGE_LAYOUT_GENERAL, nr, regions); nr = 0;
+            }
+            source = q->s.buf;
+            regions[nr++] = (VkBufferImageCopy){q->s.off, q->bx * f->bw, q->by * f->bh, {im->aspect, q->lv, q->ly, 1}, {0, 0, 0}, {q->w, q->h, q->z}};
+            bytes += q->pitch * q->by * q->z;
+        }
+        if (nr) vk.vkCmdCopyBufferToImage(cb, source, im->img, VK_IMAGE_LAYOUT_GENERAL, nr, regions);
     }
-    if (nr) vk.vkCmdCopyBufferToImage(cb, source, im->img, VK_IMAGE_LAYOUT_GENERAL, nr, regions);
     free(pc);
     *nbytes = bytes;
     return 1;
