@@ -9,6 +9,7 @@
 // stretch and 94-98 ms after 2.6 s of idle GPU: its clock follows load). DM_VK_ADPF_GPU=0 (live) reports CPU time only
 #if defined(__ANDROID__)
 #include "vka.h"
+#include "vka_efficiency.h"
 #include <dlfcn.h>
 #include <stdlib.h>
 #include <sys/resource.h>
@@ -29,6 +30,7 @@ static struct {
     int (*report)(APerformanceHintSession *, int64_t);
     int (*threads)(APerformanceHintSession *, const int32_t *, size_t);
     void (*close)(APerformanceHintSession *);
+    int (*efficiency)(APerformanceHintSession *, _Bool);
     void *(*wd_create)(void); void (*wd_release)(void *); void (*wd_start)(void *, int64_t); void (*wd_total)(void *, int64_t); void (*wd_cpu)(void *, int64_t);
     void (*wd_gpu)(void *, int64_t); int (*report2)(APerformanceHintSession *, void *);
     // API 36: a session made from a creation config, marked as part of the graphics pipeline (the frame's work, CPU and GPU, rather than any thread's); the feature query
@@ -40,6 +42,8 @@ static APerformanceHintSession *g_s; static int g_state;   // 0 not tried, 1 usa
 enum { MAXT = 16 };
 static int32_t g_tid[MAXT]; static int g_nt, g_dirty;
 static int64_t g_target = 16666667;
+static vkeff_state g_eff;
+static int g_eff_failed;   // all efficiency state is protected by g_mu
 
 static int avail(void) {
     if (g_state) return g_state > 0;
@@ -61,6 +65,8 @@ static int avail(void) {
         char b[160]; size_t o = 0; for (int i = 0; i < 6 && o < sizeof b; i++) o += (size_t)snprintf(b + o, sizeof b - o, "%s%s %d", i ? "," : "", nm[i], (int)H.feature(i));
         VLOG("ADPF features: %s; report with GPU time %s", b, H.report2 && H.wd_gpu ? "yes" : "no");
     }
+    H.efficiency = dlsym(h, "APerformanceHint_setPreferPowerEfficiency");
+    if (H.feature && !H.feature(1)) H.efficiency = NULL;   // power-efficiency support
     g_state = 1;
     return 1;
 }
@@ -70,6 +76,7 @@ static void session_update(void) {   // g_mu held
     if (g_s && H.threads && !H.threads(g_s, g_tid, (size_t)g_nt)) return;
     if (g_s && H.close) H.close(g_s);
     g_s = NULL; int pipe = 0;
+    g_eff = (vkeff_state){0}; g_eff_failed = 0;   // a replacement session starts with ordinary scheduling
     // DM_VK_ADPF_PIPELINE=0 (restart with the session; default 1): a plain session. With 1 (API 36) the session is made as part of the graphics pipeline, whose reported
     // GPU time is the platform's input for the GPU's clock as well; a session the platform refuses as one (it limits graphics pipeline threads) is made plainly
     if (H.cfg_create && H.cfg_tids && H.cfg_target && H.cfg_pipeline && H.create_cfg && VKA_ENV("DM_VK_ADPF_PIPELINE", 1)) {
@@ -115,6 +122,20 @@ int64_t vka_cap_period_clamp(int64_t ns);   // PEANUTS: the active frame cap's p
 static int span_pct(void) { int vka_floor_adpf(void); int p = VKA_ENV("DM_VK_ADPF_SPAN", -1); if (p < 0) p = vka_floor_adpf() ? 100 : 0; return p <= 0 ? 0 : p > 100 ? 100 : p; }
 static int64_t span_target(double period_s, int pct) { (void)period_s; int64_t vka_floor_period_ns(void); return vka_floor_period_ns() * pct / 100; }
 uint64_t vka_floor_span_of(uint64_t f); uint64_t vka_frame_start_ns(uint64_t f); uint64_t now_ns(void);
+static void efficiency_window(double fps, double gpu90, double span90, double record_ms, int samples) {
+    pthread_mutex_lock(&g_mu);
+    if (g_s && H.efficiency && !g_eff_failed) {
+        int old = g_eff.enabled;
+        if (!VKA_ENV("DM_VK_ADPF_EFFICIENT", 0)) { g_eff = (vkeff_state){0}; }
+        else vkeff_step(&g_eff, g_target / 1e6, fps, gpu90, span90, record_ms, samples);
+        if (old != g_eff.enabled) {
+            int r = H.efficiency(g_s, g_eff.enabled != 0);
+            if (r) { VLOG("Vault ADPF efficiency hint rejected (%d); no further hints for this session", r); g_eff = (vkeff_state){0}; g_eff_failed = 1; }
+            else VLOG("Vault ADPF efficiency %s: %.1f fps, GPU p90 %.1f ms, span p90 %.1f ms, record %.1f ms", g_eff.enabled ? "ON" : "OFF", fps, gpu90, span90, record_ms);
+        }
+    }
+    pthread_mutex_unlock(&g_mu);
+}
 static void pace_tick(double period_s);
 void vka_perf_frame(double period_s) {
     pace_tick(period_s);
@@ -267,7 +288,11 @@ static void pace_cost(uint64_t f, double nf, uint64_t draws, double rec_ms) {
 }
 static void pace_tick(double period_s) {
     static vkpace P; static uint64_t sampled;
-    int ms = VKA_ENV("DM_VK_PACE_LOG", 5000); if (ms <= 0) return;
+    int ms = VKA_ENV("DM_VK_PACE_LOG", 5000);
+    if (ms <= 0) {   // no timing evidence: stop preferring efficiency if logging was disabled live
+        if (P.t0) { efficiency_window(0, 0, 0, 0, 0); P.t0 = 0; }
+        return;
+    }
     uint64_t now = now_ns(), f = vka_frame(), draws = 0, rec = 0, cpu = vka_worker_sub_cpu(); mtl_stats(NULL, &draws); vka_worker_waits(NULL, &rec);
     if (!P.t0) { vkpace_reset(&P, now, f, draws, rec, cpu); sampled = f > 10 ? f - 10 : 0; return; }   // (sampled <= f - 10 from here on: the catch-up below cannot wrap)
     vkpace_frame(&P, period_s);
@@ -279,6 +304,12 @@ static void pace_tick(double period_s) {
     char itv[96], cpus[160], gpus[48]; vkpace_intervals(&P, itv, sizeof itv); pace_cpu(cpus, sizeof cpus); pace_gpu(gpus, sizeof gpus);
     int fl = -1, flr = 0; const char *fk = vka_floor_state(&fl, &flr); int wfps = 0; double hz = 0; vka_present_rates(&wfps, &hz);
     float head; int th = pace_thermal(&head);
+    // Use the same completed-frame timing window as the pace diagnostics. No extra GPU sync.
+    // Only prefer efficiency with sustained spare capacity; return to normal on a slow window.
+    if (VKA_ENV("DM_VK_ADPF_EFFICIENT", 0))
+        efficiency_window(nf / s, vkpace_pct(P.gpu_us, P.ng, 90), vkpace_pct(P.span_us, P.ns, 90),
+                          nf ? (rec - P.rec0) / 1e6 / nf : 0.0, P.ng < P.ns ? P.ng : P.ns);
+    else efficiency_window(0, 0, 0, 0, 0);
     int pct = H.report2 && H.wd_create && H.wd_gpu && VKA_ENV("DM_VK_ADPF_GPU", 1) ? span_pct() : 0;
     pthread_mutex_lock(&g_mu); int have = g_state > 0 && g_s; int64_t tg = g_target; pthread_mutex_unlock(&g_mu);   // (other threads join the session under g_mu)
     char adpf[64]; if (!have) snprintf(adpf, sizeof adpf, "no session"); else if (pct) snprintf(adpf, sizeof adpf, "span against %.1f ms", tg / 1e6); else snprintf(adpf, sizeof adpf, "present period against %.1f ms", tg / 1e6);
