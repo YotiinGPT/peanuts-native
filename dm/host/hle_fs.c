@@ -18,6 +18,9 @@
 #include "../peanuts/peanuts_nsp.h"   // PEANUTS: DM_ROMFS=nsp:<dump>[|<dump>]: the RomFS read straight from the player's dumps (an image whose file entries have IMG_ENT_NSP)
 #include "save_sync.h"
 #include "vault_ahead.h"
+#if defined(__ANDROID__)
+#include <sys/resource.h>
+#endif
 
 // Every take-over in this file runs on the big host stack (hle_bigstack.c): path buffers are sized by PATH_MAX and one file open takes 6-7 KB of stack, while a game's save thread can have as little as 8 KB (Super Mario 3D World + Bowser's Fury)
 #undef HLE_FORCE
@@ -1281,18 +1284,59 @@ static int labels_open(const char *path, int mode);
 // PEANUTS begin: use detached image slot (si, gen) and img_get_handle_ref without g_path_lock
 static void img_ref_cleanup(int *si) { if (*si >= 0) img_put_ref(*si); }
 #if defined(__ANDROID__)
-// Opt-in only: kernel read-ahead advisory, no guest writes or private cache. Globally
-// at most one 256 KiB hint per 100 ms, only after a successful large raw NUP read.
-static void vault_raw_ahead(int fd, uint64_t base, uint64_t extent, uint64_t off, uint64_t got) {
-    static _Atomic int enabled = -1; static _Atomic uint64_t last;
+// One low-priority worker, one outstanding advisory request, no wait on the game path.
+// A duplicated descriptor holds the read-only file alive independently of image unmount.
+// Mode 1 retains the old single-large-read threshold, mode 2 detects sequential reads.
+static pthread_mutex_t va_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t va_cv = PTHREAD_COND_INITIALIZER;
+static int va_started, va_busy, va_fd = -1;
+static uint64_t va_off, va_len, va_last;
+static _Atomic uint64_t va_done, va_errors;
+static void *vault_ahead_worker(void *arg) {
+    (void)arg;
+    pthread_setname_np(pthread_self(), "vault-stream");
+    (void)setpriority(PRIO_PROCESS, 0, 10);
+    for (;;) {
+        pthread_mutex_lock(&va_mu);
+        while (va_fd < 0) pthread_cond_wait(&va_cv, &va_mu);
+        int fd = va_fd; uint64_t off = va_off, len = va_len;
+        va_fd = -1;
+        pthread_mutex_unlock(&va_mu);
+        int r = posix_fadvise(fd, (off_t)off, (off_t)len, POSIX_FADV_WILLNEED);
+        close(fd);
+        uint64_t done = atomic_fetch_add_explicit(&va_done, 1, memory_order_relaxed) + 1;
+        if (r) atomic_fetch_add_explicit(&va_errors, 1, memory_order_relaxed);
+        if (done == 1 || done % 64 == 0)
+            LOG("[vault-stream] %llu advisory reads completed, %llu rejected (last result %d)",
+                (unsigned long long)done, (unsigned long long)atomic_load_explicit(&va_errors,memory_order_relaxed), r);
+        pthread_mutex_lock(&va_mu); va_busy = 0; pthread_mutex_unlock(&va_mu);
+    }
+    return NULL;
+}
+static void vault_raw_ahead(int fd, uint64_t handle, uint64_t base, uint64_t extent, uint64_t off, uint64_t got) {
+    static _Atomic int enabled = -1;
+    static _Thread_local vault_seq seq;
     int on = atomic_load_explicit(&enabled, memory_order_relaxed);
-    if (on < 0) { const char *e = getenv("DM_VAULT_NUP_READAHEAD"); on = e && *e && strcmp(e, "0") != 0; atomic_store_explicit(&enabled, on, memory_order_relaxed); }
+    if (on < 0) { const char *e = getenv("DM_VAULT_NUP_READAHEAD"); on = e && *e ? atoi(e) : 0; if (on < 0 || on > 2) on = 0; atomic_store_explicit(&enabled, on, memory_order_relaxed); }
     if (!on || fd < 0) return;
-    uint64_t len = vault_ahead_len(base, extent, off, got); if (!len) return;
-    uint64_t t = now_ns(), prev = atomic_load_explicit(&last, memory_order_relaxed);
-    if (prev && (t <= prev || t-prev < 100000000ull)) return;
-    if (!atomic_compare_exchange_strong_explicit(&last, &prev, t, memory_order_relaxed, memory_order_relaxed)) return;
-    int saved = errno; (void)posix_fadvise(fd, (off_t)(base+off+got), (off_t)len, POSIX_FADV_WILLNEED); errno = saved;
+    uint64_t len = on == 2 ? vault_seq_ahead(&seq, handle, base, extent, off, got) : vault_ahead_len(base, extent, off, got);
+    if (!len) return;
+    int saved = errno;
+    if (pthread_mutex_trylock(&va_mu)) { errno = saved; return; }
+    uint64_t t = now_ns();
+    if (!va_busy && (!va_last || (t > va_last && t-va_last >= 100000000ull))) {
+        if (!va_started) {
+            pthread_t th;
+            if (pthread_create(&th, NULL, vault_ahead_worker, NULL) == 0) { pthread_detach(th); va_started = 1; }
+            else va_started = -1;
+        }
+        if (va_started > 0) {
+            int copy = fcntl(fd, F_DUPFD_CLOEXEC, 3);
+            if (copy >= 0) { va_fd = copy; va_off = base+off+got; va_len = len; va_last = t; va_busy = 1; pthread_cond_signal(&va_cv); }
+        }
+    }
+    pthread_mutex_unlock(&va_mu);
+    errno = saved;
 }
 #endif
 HLE_FORCE("_ZN2nn2fs8OpenFileEPNS0_10FileHandleEPKci", "fsp-srv → open(2)", Result, h_fs_OpenFile, uint64_t *out, const char *path, int mode) { dm_thread_service_request();
@@ -1403,7 +1447,7 @@ HLE_FORCE("_ZN2nn2fs8ReadFileEPmNS0_10FileHandleElPvm", "fsp-srv → pread(2)", 
     *out = got;
     fs_stat_note(1, fst0, got);
 #if defined(__ANDROID__)
-    if (raw_extent && off >= 0 && base >= 0 && got == sz) vault_raw_ahead(fd, (uint64_t)base, raw_extent, (uint64_t)off, got);
+    if (raw_extent && off >= 0 && base >= 0 && got == sz) vault_raw_ahead(fd, h, (uint64_t)base, raw_extent, (uint64_t)off, got);
 #endif
     if (g_fslog) { pthread_mutex_lock(&g_fslog_lock);
         static int hash_on = -1; if (hash_on < 0) hash_on = getenv("DM_FSLOG_HASH") != NULL;   // DM_FSLOG_HASH=1: append a column with the FNV-1a 64 of the content read (to compare whether the bytes read from two resource packs match)

@@ -438,6 +438,7 @@ void vka_perf_thread(int nice);
 // store-release, a full fence and a load: after each of the ~60,000 calls of a heavy frame the fence waited for the driver's stores of that call to drain. The replay thread
 // needs the tail only for room in the 8 MB ring and at its syncs
 static _Atomic uint32_t g_tail_every = 16384;
+static _Atomic unsigned g_enc_sample = 16;
 // Where the encoder's time goes (the pace line, vka_enc_pace): one call in 16 timed by its kind (the virtual counter), and every call counted. Written by the encoder thread only
 static uint64_t g_kn[E_N], g_kt[E_N], g_ktn[E_N];
 static _Atomic int g_enc_tid;
@@ -469,12 +470,13 @@ static void *enc_main(void *arg) {
             }
         }
         uint64_t b0 = mono_ns(); uint32_t every = atomic_load_explicit(&g_tail_every, memory_order_relaxed);
+        unsigned sample_every = atomic_load_explicit(&g_enc_sample, memory_order_relaxed);
         while (t != h) {
             const hdr *r = (const hdr *)(g_ring + t % RING);
             if (r->id != E_WRAP) {
                 uint32_t id = r->id < E_N ? r->id : 0; KADD(g_kn, id, 1);
                 atomic_store_explicit(&g_running, (int)r->id, memory_order_relaxed);
-                if (++samp >= 16) { samp = 0; uint64_t c0 = enc_cnt(); run(r); KADD(g_kt, id, enc_cnt() - c0); KADD(g_ktn, id, 1); } else run(r);
+                if (sample_every && ++samp >= sample_every) { samp = 0; uint64_t c0 = enc_cnt(); run(r); KADD(g_kt, id, enc_cnt() - c0); KADD(g_ktn, id, 1); } else run(r);
                 atomic_store_explicit(&g_running, -1, memory_order_relaxed);
             }
             t += r->size;
@@ -520,6 +522,7 @@ void vka_enc_start(VkCommandBuffer cb) {
     { int bt = vka_adaptive_batch(mode, VKA_ENV("DM_VK_ENC_BATCH", 4096)); g_batch = bt < 0 ? 0 : bt > (1 << 20) ? (1 << 20) : (uint32_t)bt; }
     { int us = vka_adaptive_spin(mode, VKA_ENV("DM_VK_ENC_SPIN", 200)); atomic_store_explicit(&g_spin_ns, (uint64_t)(us < 0 ? 0 : us > 100000 ? 100000 : us) * 1000, memory_order_relaxed); }
     { int tb = VKA_ENV("DM_VK_ENC_TAIL", 16384); atomic_store_explicit(&g_tail_every, tb <= 0 ? 0 : tb > (1 << 20) ? (1u << 20) : (uint32_t)tb, memory_order_relaxed); }   // live: from this submission
+    { int n = VKA_ENV("DM_VK_ENC_SAMPLE", 16); atomic_store_explicit(&g_enc_sample, n <= 0 ? 0u : n > 1024 ? 1024u : (unsigned)n, memory_order_relaxed); }
     atomic_store(&g_ecb, cb);
 }
 // Before vkEndCommandBuffer, a submit, or any other use of the command buffer or its pool: every call made

@@ -773,6 +773,9 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             env.add("DM_VK_ADPF_EFFICIENT=2");   // window hysteresis plus fast release on a long present
             env.add("DM_VK_ENC_ADAPTIVE=1");    // tune only at drained submission boundaries
             env.add("DM_FS_SUMMARY_ONLY=1");    // retain timings/errors, avoid verbose file-path logging
+            env.add("DM_VAULT_NUP_READAHEAD=2"); // bounded asynchronous sequential hints, raw NUP only
+            env.add("DM_VK_UPLOAD_BATCH=1");     // adjacent non-overlapping mip/layer copies only
+            env.add("DM_VK_ENC_SAMPLE=64");      // keep encoder counters, reduce timing probes
         }
         if (prof != null && prof.thermalCap || "010096F00FF22000".equals(id)) env.add("DM_THERMAL_CAP=1");   // PEANUTS: thermal_cap: rates above 30 hold 30 while the phone is hot (opt-in; an env.txt DM_THERMAL_CAP=0 comes later and wins)
         if (Prefs.steps(id) && Prefs.hold60(this, id)) env.add("DM_FPS_HOLD60=1");   // Hold 60 fps: one step a frame at the cap of 60 (the in-game panel changes it live)
