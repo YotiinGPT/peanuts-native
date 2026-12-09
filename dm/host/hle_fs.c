@@ -17,6 +17,7 @@
 #include "nup_image.h"
 #include "../peanuts/peanuts_nsp.h"   // PEANUTS: DM_ROMFS=nsp:<dump>[|<dump>]: the RomFS read straight from the player's dumps (an image whose file entries have IMG_ENT_NSP)
 #include "save_sync.h"
+#include "vault_ahead.h"
 
 // Every take-over in this file runs on the big host stack (hle_bigstack.c): path buffers are sized by PATH_MAX and one file open takes 6-7 KB of stack, while a game's save thread can have as little as 8 KB (Super Mario 3D World + Bowser's Fury)
 #undef HLE_FORCE
@@ -656,8 +657,16 @@ static int set_guest_name(const char *hp, const char *path) {
     if (!plat_removexattr(hp, FS_GUEST_NAME) || errno == PLAT_ENOATTR) return 0;
     return -1;
 }
+// Keep failure reporting and aggregate timings; suppress routine path/open spam when requested.
+static int fs_verbose(void) {
+    static _Atomic int summary = -1;
+    if (!g_flag.fs) return 0;
+    int s = atomic_load_explicit(&summary, memory_order_relaxed);
+    if (s < 0) { const char *e = getenv("DM_FS_SUMMARY_ONLY"); s = e && *e && strcmp(e, "0") != 0; atomic_store_explicit(&summary, s, memory_order_relaxed); }
+    return !s;
+}
 static Result err_res(const char *op, const char *path) {
-    if (errno == ENOENT || errno == ENOTDIR) { if (g_flag.fs) LOG("fs %s not found: %s", op, path); return RES_PATH_NOT_FOUND; }   // Logged under DM_FS=1 (the game often probes with "not found", not logged by default)
+    if (errno == ENOENT || errno == ENOTDIR) { if (fs_verbose()) LOG("fs %s not found: %s", op, path); return RES_PATH_NOT_FOUND; }   // Logged under DM_FS=1 (the game often probes with "not found", not logged by default)
     if (errno == EEXIST) return RES_PATH_EXISTS;
     LOG("fs %s %s failed errno=%d", op, path, errno); return RES_FAIL;
 }
@@ -843,7 +852,7 @@ HLE_FORCE("_ZN2nn2fs13IsPathMountedEPKc", "fsp-srv; looks up the host mount tabl
     const char *c = path ? strchr(path, ':') : NULL;
     PATH_LOCK();
     for (int i = 0; c && i < g_nmnt; i++) if (strlen(g_mnt[i].name) == (size_t)(c - path) && !strncmp(g_mnt[i].name, path, c - path)) return 1;
-    if (g_flag.fs) LOG("fs path not mounted: %s", path ? path : "(null)");
+    if (fs_verbose()) LOG("fs path not mounted: %s", path ? path : "(null)");
     return 0;
 }
 // The length limits nnmusl checks next (sdk+0x8f17c..0x8f254): Horizon's 0x300 bytes for paths and entry names, and no separate UTF-16 limit (false skips that check)
@@ -1271,6 +1280,21 @@ static int64_t img_serve(romfs_img *img, int64_t k, const char *path) {
 static int labels_open(const char *path, int mode);
 // PEANUTS begin: use detached image slot (si, gen) and img_get_handle_ref without g_path_lock
 static void img_ref_cleanup(int *si) { if (*si >= 0) img_put_ref(*si); }
+#if defined(__ANDROID__)
+// Opt-in only: kernel read-ahead advisory, no guest writes or private cache. Globally
+// at most one 256 KiB hint per 100 ms, only after a successful large raw NUP read.
+static void vault_raw_ahead(int fd, uint64_t base, uint64_t extent, uint64_t off, uint64_t got) {
+    static _Atomic int enabled = -1; static _Atomic uint64_t last;
+    int on = atomic_load_explicit(&enabled, memory_order_relaxed);
+    if (on < 0) { const char *e = getenv("DM_VAULT_NUP_READAHEAD"); on = e && *e && strcmp(e, "0") != 0; atomic_store_explicit(&enabled, on, memory_order_relaxed); }
+    if (!on || fd < 0) return;
+    uint64_t len = vault_ahead_len(base, extent, off, got); if (!len) return;
+    uint64_t t = now_ns(), prev = atomic_load_explicit(&last, memory_order_relaxed);
+    if (prev && (t <= prev || t-prev < 100000000ull)) return;
+    if (!atomic_compare_exchange_strong_explicit(&last, &prev, t, memory_order_relaxed, memory_order_relaxed)) return;
+    int saved = errno; (void)posix_fadvise(fd, (off_t)(base+off+got), (off_t)len, POSIX_FADV_WILLNEED); errno = saved;
+}
+#endif
 HLE_FORCE("_ZN2nn2fs8OpenFileEPNS0_10FileHandleEPKci", "fsp-srv → open(2)", Result, h_fs_OpenFile, uint64_t *out, const char *path, int mode) { dm_thread_service_request();
     int mi, si = -1; uint16_t gen = 0; int64_t k; uint64_t fst0 = now_ns();
     { int lf = labels_open(path, mode); if (lf >= 0) { g_fmode[lf] = (uint8_t)mode; *out = FH_OUT(lf); return RES_OK; } }
@@ -1290,7 +1314,7 @@ HLE_FORCE("_ZN2nn2fs8OpenFileEPNS0_10FileHandleEPKci", "fsp-srv → open(2)", Re
         }
         *out = FH_OUT(IMG_HANDLE(si, gen, k));
         fslog_img_open(si, k, path);   // DM_FSLOG names image files (fslog_img_open above)
-        if (g_flag.fs) LOG("fs open [%.2fs] %s mode=%d → image entry %lld", (now_ns() - g_t0_ns) / 1e9, path, mode, (long long)k);
+        if (fs_verbose()) LOG("fs open [%.2fs] %s mode=%d → image entry %lld", (now_ns() - g_t0_ns) / 1e9, path, mode, (long long)k);
         return RES_OK;
     }
 // PEANUTS end
@@ -1308,12 +1332,15 @@ HLE_FORCE("_ZN2nn2fs8OpenFileEPNS0_10FileHandleEPKci", "fsp-srv → open(2)", Re
     fslog_init();
     if (g_fslog && fd < 4096) { pthread_mutex_lock(&g_fslog_lock); free(g_fdpath[fd]); g_fdpath[fd] = strdup(path); pthread_mutex_unlock(&g_fslog_lock); }
     fs_stat_note(0, fst0, 0);
-    if (g_flag.fs) LOG("fs open [%.2fs] %s mode=%d → fd %d", (now_ns() - g_t0_ns) / 1e9, path, mode, fd);
+    if (fs_verbose()) LOG("fs open [%.2fs] %s mode=%d → fd %d", (now_ns() - g_t0_ns) / 1e9, path, mode, fd);
     return RES_OK;
 }
 HLE_FORCE("_ZN2nn2fs8ReadFileEPmNS0_10FileHandleElPvm", "fsp-srv → pread(2)", Result, h_fs_ReadFile, size_t *out, uint64_t h, int64_t off, void *buf, size_t sz) { dm_thread_service_request(); h = FH_IN(h);
     if (!h) { *out = 0; return RES_FAIL; }   // a file handle is an fd; 0 is stdin and never a file the game opened: the null handle the game keeps using after a failed open
     size_t got = 0; int reprep = 0, fd = (int)h; int64_t base = 0;
+#if defined(__ANDROID__)
+    uint64_t raw_extent = 0;
+#endif
     int img_si __attribute__((cleanup(img_ref_cleanup))) = -1;   // PEANUTS: detached image slot ref
     if (IMG_H(h)) {   // an image entry: read the image's descriptor at the entry's offset, never past its end
         // PEANUTS begin: use detached image slot g_imgs[img_si] without g_path_lock
@@ -1349,6 +1376,9 @@ HLE_FORCE("_ZN2nn2fs8ReadFileEPmNS0_10FileHandleElPvm", "fsp-srv → pread(2)", 
             return RES_OK;
         }
         // PEANUTS end
+#if defined(__ANDROID__)
+        if (m->aux_free == nup_aux_free && !(x->flags & IMG_ENT_DAMAGED)) raw_extent = x->b;
+#endif
     }
     uint64_t fst0 = now_ns();
     dm_guest_write_prepare(buf, sz);   // The destination may be a texture pool page write-protected by the graphics layer: a kernel write to a read-only page returns EFAULT instead of page-faulting, so unprotect and mark dirty first
@@ -1372,13 +1402,16 @@ HLE_FORCE("_ZN2nn2fs8ReadFileEPmNS0_10FileHandleElPvm", "fsp-srv → pread(2)", 
     }
     *out = got;
     fs_stat_note(1, fst0, got);
+#if defined(__ANDROID__)
+    if (raw_extent && off >= 0 && base >= 0 && got == sz) vault_raw_ahead(fd, (uint64_t)base, raw_extent, (uint64_t)off, got);
+#endif
     if (g_fslog) { pthread_mutex_lock(&g_fslog_lock);
         static int hash_on = -1; if (hash_on < 0) hash_on = getenv("DM_FSLOG_HASH") != NULL;   // DM_FSLOG_HASH=1: append a column with the FNV-1a 64 of the content read (to compare whether the bytes read from two resource packs match)
         uint64_t fh = 0xcbf29ce484222325ull; if (hash_on) for (size_t i = 0; i < got; i++) fh = (fh ^ ((uint8_t *)buf)[i]) * 0x100000001b3ull;
         if (hash_on) fprintf(g_fslog, "%.4f\t%s\t%lld\t%zu\t%p\t%016llx\n", (now_ns() - g_t0_ns) / 1e9, IMG_H(h) ? fslog_img_path(h) : (int)h < 4096 && g_fdpath[(int)h] ? g_fdpath[(int)h] : "?", (long long)off, got, buf, (unsigned long long)fh);   // PEANUTS: image paths (fslog_img_path)
         else fprintf(g_fslog, "%.4f\t%s\t%lld\t%zu\t%p\n", (now_ns() - g_t0_ns) / 1e9, IMG_H(h) ? fslog_img_path(h) : (int)h < 4096 && g_fdpath[(int)h] ? g_fdpath[(int)h] : "?", (long long)off, got, buf);   // PEANUTS: image paths (fslog_img_path)
         pthread_mutex_unlock(&g_fslog_lock); }
-    if (g_flag.fs) {   // Read metering: print a line every 64 MiB accumulated or every 1000 reads
+    if (fs_verbose()) {   // Read metering: print a line every 64 MiB accumulated or every 1000 reads
         static uint64_t n, bytes, next_b = 64 << 20; static pthread_mutex_t m = PTHREAD_MUTEX_INITIALIZER;
         pthread_mutex_lock(&m); n++; bytes += got;
         if (bytes >= next_b || n % 1000 == 0) { LOG("fs read total: %llu reads %.1f MiB (this one: fd %d offset %#llx length %#zx)", n, bytes / 1048576.0, (int)h, off, got); if (bytes >= next_b) next_b += 64 << 20; }

@@ -12,6 +12,8 @@
 // Single producer (the replay thread), single consumer (the encoder thread); the consumer spins for a short while when the ring runs empty and then sleeps on a futex.
 #if defined(__ANDROID__)
 #include "vka.h"
+#include "vka_adaptive.h"
+int vka_adaptive_encoder_mode(void);
 #include <linux/futex.h>
 #include <sys/syscall.h>
 #include <unistd.h>
@@ -513,8 +515,10 @@ void vka_enc_start(VkCommandBuffer cb) {
     vka_enc_sync();
     extern int vka_gp_active;
     if (!VKA_ENV("DM_VK_ENC", 1) || vka_gp_active || vka_nan_on() || vka_texstats_on() || !up()) { atomic_store(&g_ecb, VK_NULL_HANDLE); return; }
-    { int bt = VKA_ENV("DM_VK_ENC_BATCH", 4096); g_batch = bt < 0 ? 0 : bt > (1 << 20) ? (1 << 20) : (uint32_t)bt; }   // live: from this submission
-    { int us = VKA_ENV("DM_VK_ENC_SPIN", 200); atomic_store_explicit(&g_spin_ns, (uint64_t)(us < 0 ? 0 : us > 100000 ? 100000 : us) * 1000, memory_order_relaxed); }   // live: from this submission
+    // Adapt at a drained submission boundary only. Explicit non-default tuning is respected.
+    int mode = VKA_ENV("DM_VK_ENC_ADAPTIVE", 0) ? vka_adaptive_encoder_mode() : VKA_ENC_NORMAL;
+    { int bt = vka_adaptive_batch(mode, VKA_ENV("DM_VK_ENC_BATCH", 4096)); g_batch = bt < 0 ? 0 : bt > (1 << 20) ? (1 << 20) : (uint32_t)bt; }
+    { int us = vka_adaptive_spin(mode, VKA_ENV("DM_VK_ENC_SPIN", 200)); atomic_store_explicit(&g_spin_ns, (uint64_t)(us < 0 ? 0 : us > 100000 ? 100000 : us) * 1000, memory_order_relaxed); }
     { int tb = VKA_ENV("DM_VK_ENC_TAIL", 16384); atomic_store_explicit(&g_tail_every, tb <= 0 ? 0 : tb > (1 << 20) ? (1u << 20) : (uint32_t)tb, memory_order_relaxed); }   // live: from this submission
     atomic_store(&g_ecb, cb);
 }

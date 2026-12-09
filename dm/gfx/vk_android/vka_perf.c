@@ -9,7 +9,7 @@
 // stretch and 94-98 ms after 2.6 s of idle GPU: its clock follows load). DM_VK_ADPF_GPU=0 (live) reports CPU time only
 #if defined(__ANDROID__)
 #include "vka.h"
-#include "vka_efficiency.h"
+#include "vka_adaptive.h"
 #include <dlfcn.h>
 #include <stdlib.h>
 #include <sys/resource.h>
@@ -44,6 +44,8 @@ static int32_t g_tid[MAXT]; static int g_nt, g_dirty;
 static int64_t g_target = 16666667;
 static vkeff_state g_eff;
 static int g_eff_failed;   // all efficiency state is protected by g_mu
+static _Atomic int g_adaptive_encoder;
+int vka_adaptive_encoder_mode(void) { return atomic_load_explicit(&g_adaptive_encoder, memory_order_relaxed); }
 
 static int avail(void) {
     if (g_state) return g_state > 0;
@@ -126,7 +128,9 @@ static void efficiency_window(double fps, double gpu90, double span90, double re
     pthread_mutex_lock(&g_mu);
     if (g_s && H.efficiency && !g_eff_failed) {
         int old = g_eff.enabled;
-        if (!VKA_ENV("DM_VK_ADPF_EFFICIENT", 0)) { g_eff = (vkeff_state){0}; }
+        int mode = VKA_ENV("DM_VK_ADPF_EFFICIENT", 0);
+        if (!mode) { g_eff = (vkeff_state){0}; }
+        else if (mode == 2) vkeff_step2(&g_eff, g_target / 1e6, fps, gpu90, span90, record_ms, samples);
         else vkeff_step(&g_eff, g_target / 1e6, fps, gpu90, span90, record_ms, samples);
         if (old != g_eff.enabled) {
             int r = H.efficiency(g_s, g_eff.enabled != 0);
@@ -172,6 +176,16 @@ void vka_perf_frame(double period_s) {
     pthread_mutex_lock(&g_mu);
     session_update();
     if (g_s && tgt != g_target) { g_target = tgt; H.target(g_s, tgt); VLOG("ADPF target %.2f ms", tgt / 1e6); }
+    // A long actual present interval releases the experimental hint immediately,
+    // rather than waiting for the next five-second pace window. g_mu is already held.
+    if (g_s && H.efficiency && !g_eff_failed && g_eff.enabled &&
+        VKA_ENV("DM_VK_ADPF_EFFICIENT", 0) == 2 && w0 && w > w0 &&
+        vkeff_fast_bad(tgt / 1e6, (w - w0) / 1e6)) {
+        int r = H.efficiency(g_s, 0);
+        g_eff = (vkeff_state){0};
+        if (r) { g_eff_failed = 1; VLOG("Vault ADPF fast release rejected (%d)", r); }
+        else VLOG("Vault ADPF efficiency OFF (long present interval %.1f ms)", (w-w0)/1e6);
+    }
     if (g_s && pct) {
         if (gpu > 0 && s_total > 0 && s_start > 0) {
             static void *wd; if (!wd) wd = H.wd_create();
@@ -287,10 +301,11 @@ static void pace_cost(uint64_t f, double nf, uint64_t draws, double rec_ms) {
     rtid = rt; etid = et; if (rok) r0 = r1; if (eok) e0 = e1; b0 = bg; p0 = pr; c0 = cm; sl0 = sl; jn0 = jn; ji0 = ji; ce0 = ce; cu0 = cu; cs0 = cs; ql0 = ql; qc0 = qc; qn0 = qn; for (int i = 0; i < 4; i++) qh0[i] = qh[i];
 }
 static void pace_tick(double period_s) {
-    static vkpace P; static uint64_t sampled;
+    static vkpace P; static uint64_t sampled; static vka_adaptive adaptive;
     int ms = VKA_ENV("DM_VK_PACE_LOG", 5000);
     if (ms <= 0) {   // no timing evidence: stop preferring efficiency if logging was disabled live
         if (P.t0) { efficiency_window(0, 0, 0, 0, 0); P.t0 = 0; }
+        adaptive = (vka_adaptive){0}; atomic_store_explicit(&g_adaptive_encoder, VKA_ENC_NORMAL, memory_order_relaxed);
         return;
     }
     uint64_t now = now_ns(), f = vka_frame(), draws = 0, rec = 0, cpu = vka_worker_sub_cpu(); mtl_stats(NULL, &draws); vka_worker_waits(NULL, &rec);
@@ -304,12 +319,18 @@ static void pace_tick(double period_s) {
     char itv[96], cpus[160], gpus[48]; vkpace_intervals(&P, itv, sizeof itv); pace_cpu(cpus, sizeof cpus); pace_gpu(gpus, sizeof gpus);
     int fl = -1, flr = 0; const char *fk = vka_floor_state(&fl, &flr); int wfps = 0; double hz = 0; vka_present_rates(&wfps, &hz);
     float head; int th = pace_thermal(&head);
-    // Use the same completed-frame timing window as the pace diagnostics. No extra GPU sync.
-    // Only prefer efficiency with sustained spare capacity; return to normal on a slow window.
-    if (VKA_ENV("DM_VK_ADPF_EFFICIENT", 0))
-        efficiency_window(nf / s, vkpace_pct(P.gpu_us, P.ng, 90), vkpace_pct(P.span_us, P.ns, 90),
-                          nf ? (rec - P.rec0) / 1e6 / nf : 0.0, P.ng < P.ns ? P.ng : P.ns);
+    double gp90 = vkpace_pct(P.gpu_us, P.ng, 90), sp90 = vkpace_pct(P.span_us, P.ns, 90);
+    double rm = nf ? (rec - P.rec0) / 1e6 / nf : 0.0;
+    int samples = P.ng < P.ns ? P.ng : P.ns;
+    if (VKA_ENV("DM_VK_ADPF_EFFICIENT", 0)) efficiency_window(nf / s, gp90, sp90, rm, samples);
     else efficiency_window(0, 0, 0, 0, 0);
+    // Only tune the 60-fps window; the existing thermal cap and all synchronization remain unchanged.
+    if (VKA_ENV("DM_VK_ENC_ADAPTIVE", 0) && wfps == 60 && th < 3)
+        vka_adaptive_step(&adaptive, nf / s, gp90, sp90, rm, samples);
+    else adaptive = (vka_adaptive){0};
+    int previous = atomic_exchange_explicit(&g_adaptive_encoder, adaptive.mode, memory_order_relaxed);
+    if (previous != adaptive.mode) VLOG("Vault encoder policy %s: %.1f fps, GPU p90 %.1f ms, span p90 %.1f ms, record %.1f ms",
+        adaptive.mode == VKA_ENC_PRESSURE ? "pressure" : adaptive.mode == VKA_ENC_ECO ? "eco" : "normal", nf/s, gp90, sp90, rm);
     int pct = H.report2 && H.wd_create && H.wd_gpu && VKA_ENV("DM_VK_ADPF_GPU", 1) ? span_pct() : 0;
     pthread_mutex_lock(&g_mu); int have = g_state > 0 && g_s; int64_t tg = g_target; pthread_mutex_unlock(&g_mu);   // (other threads join the session under g_mu)
     char adpf[64]; if (!have) snprintf(adpf, sizeof adpf, "no session"); else if (pct) snprintf(adpf, sizeof adpf, "span against %.1f ms", tg / 1e6); else snprintf(adpf, sizeof adpf, "present period against %.1f ms", tg / 1e6);
