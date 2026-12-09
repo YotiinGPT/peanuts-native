@@ -2,7 +2,7 @@ name: Vault Native experimental APK
 
 on:
   push:
-    branches: [bl2-native, bl2-builtin-ptbr]
+    branches: [bl2-native, bl2-builtin-ptbr, bl2-movement-probe]
   workflow_dispatch:
 
 permissions:
@@ -393,6 +393,10 @@ jobs:
         run: |
           cc -std=c11 -Wall -Wextra -Werror -I dm/host dm/host/tests/t_vault_stream.c -o "$RUNNER_TEMP/vault-stream-check"
           "$RUNNER_TEMP/vault-stream-check"
+      - name: Test BL2 UE3 movement observation reader
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -I dm/host dm/host/tests/t_vault_ue3_probe.c -o "$RUNNER_TEMP/vault-ue3-probe"
+          "$RUNNER_TEMP/vault-ue3-probe"
       - name: Regenerate shader-chain headers for corrected translator
         run: |
           python dm/gfx/tools/dmsh_chain.py --header
