@@ -462,6 +462,16 @@ final class Prepare {
         if (error != null) throw new BuildListener.Failure("The app cannot use these game files for a build with mods.\n" + error, BuildListener.INVALID_DUMP);
         String rid = Upstream.str(Upstream.get(r, "titleId"));
         if (!rid.isEmpty()) id = rid;
+        final boolean vaultBl2 = "010096F00FF22000".equals(id);
+        // Do not trust a stale or incompatible base library just to skip a shader build.
+        if (vaultBl2) {
+            File normalPack = normalPackShaders.getParentFile();
+            String problem = Upstream.packShaders(normalPack, id);
+            if (problem != null || PackNote.stale(normalPack) || needsShaderRepair(normalPack, id)) {
+                throw new IOException("Prepare the normal Borderlands 2 build first; its shader library is missing or out of date."
+                        + (problem == null ? "" : " " + problem));
+            }
+        }
         // The variant's own work folder, not DumpCheck's fixed <dump>/../<id>-work convention (Job.create reads r.work directly)
         Upstream.set(r, "work", workDir);
         File jf = Upstream.jobFileOf(workDir);
@@ -479,7 +489,10 @@ final class Prepare {
                 // Nor is a stopped one whose extra arguments are not this build's (the mod's patch folders changed, or an update of the app writes them
                 // another way): resumed, it went on with the folders and the module list it was created with
                 String had = Upstream.str(Upstream.call(existing.getClass(), existing, "modArgs", new Class<?>[0]));
-                if (!s.equals("done") && had.equals(modArgs == null ? "" : modArgs)) job = existing;
+                // An older APK job can invalidate the shared library in PackService; start a new
+                // variant job instead, retaining the on-disk code cache and validating its keys.
+                boolean currentApk = !vaultBl2 || Boolean.FALSE.equals(Upstream.call(existing.getClass(), existing, "apkChanged", new Class<?>[0]));
+                if (!s.equals("done") && had.equals(modArgs == null ? "" : modArgs) && currentApk) job = existing;
             } catch (ReflectiveOperationException | RuntimeException e) { /* damaged: a fresh job replaces it */ }
         }
         boolean resumedMod = job != null;
@@ -492,6 +505,12 @@ final class Prepare {
             // (Ondevice.Panel.addGame), so a remembered variant took over the game's own card (Pokémon Brilliant Diamond's Play pointed at the modded
             // pack, 2026-11-13). This loop polls the job file itself and PackService gets it in the intent
         }
+        if (vaultBl2 && resumedMod) {
+            // Recover a paused variant created before the discovery-reset fix.
+            Upstream.jobReuseShaders(job, normalPackShaders);
+            Upstream.jobSave(job);
+        }
+        if (vaultBl2) log("Vault: using validated normal shader library for code mods: " + normalPackShaders);
         File file = Upstream.jobFile(job);
         log("modded prepare: job " + file + " (" + (resumedMod ? "resumed, it was " + Upstream.jobState(job) : "new") + "), pack " + packDir);
         BuildLogShare.remember(c, id, workDir);

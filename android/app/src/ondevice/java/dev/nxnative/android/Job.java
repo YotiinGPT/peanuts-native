@@ -106,6 +106,12 @@ final class Job {
         o.put("shader_cache", normalPackShaders.getPath());
         stepState("split", "done");
         stepState("shaders", "done");
+        // Vault: a validated normal library is the source of this variant; do not reset its UE3 discovery.
+        // Missing/current-chain checks still run in dropMissing and apkChanged.
+        if ("010096F00FF22000".equals(titleId()) && !modArgs().isEmpty()
+                && Outputs.libraryComplete(normalPackShaders, BuildConfig.NX_DMSH_VK_CHAIN)) {
+            o.put("bl2_discovery_revision", BL2_DISCOVERY_REVISION);
+        }
     }
     // PEANUTS end
 
@@ -178,8 +184,9 @@ final class Job {
 
     // BL2: a change in the UE3 reader must invalidate discovery, not only translation.
     // Persist the revision on the job so ordinary Pause/Resume does not rescan.
+    private static final int BL2_DISCOVERY_REVISION = 2;
     synchronized boolean bl2DiscoveryNeedsReset() {
-        return "010096F00FF22000".equals(titleId()) && o.optInt("bl2_discovery_revision", 0) != 2;
+        return "010096F00FF22000".equals(titleId()) && o.optInt("bl2_discovery_revision", 0) != BL2_DISCOVERY_REVISION;
     }
 
     synchronized void resetBl2Discovery() throws JSONException {
@@ -187,7 +194,7 @@ final class Job {
             o.getJSONObject("steps").put(s, new JSONObject().put("state", "pending").put("done", 0).put("total", 0).put("stage", ""));
         o.remove("shader_cache");
         o.put("apk", apk());
-        o.put("bl2_discovery_revision", 2);
+        o.put("bl2_discovery_revision", BL2_DISCOVERY_REVISION);
     }
 
     /** Starts the chain's steps over with this APK's versions; the caller deletes their outputs */
