@@ -35,4 +35,11 @@ static inline size_t vkpg_absorb(const vkpg_inflight *f, uint64_t *list, size_t 
 }
 // 1 = stop the step: MemAvailable (MiB; 0 = not known) is under the floor (0 = no check)
 static inline int vkpg_low_mem(uint64_t avail_mb, uint64_t floor_mb) { return floor_mb && avail_mb && avail_mb < floor_mb; }
+/* Full startup wait is opt-in and requires a persistent cache and a supported
+ * driver. Never force the old Qualcomm memory-heavy path. */
+static inline int vkpg_full_wait(int enabled,int startup,int old_qcom,int persistent,int hot_only) {
+    return enabled && startup && !old_qcom && persistent && !hot_only;
+}
+/* Android mapped thermal state (dm_thermal_now). Unknown is not severe. */
+static inline int vkpg_thermal_hold(int status) { return status >= 2; }
 #endif

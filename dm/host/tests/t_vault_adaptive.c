@@ -1,4 +1,5 @@
 #include "vka_adaptive.h"
+#include "../../gfx/vk_android/vka_psoguard.h"
 #include "vault_ahead.h"
 #include <assert.h>
 #include <math.h>
@@ -112,6 +113,17 @@ int main(void) {
     assert(vka_thermal_spin(3,VKA_ENC_NORMAL,200,200)==200);
     assert(vka_thermal_spin(1,VKA_ENC_NORMAL,100,100)==100);
     assert(vka_thermal_spin(3,VKA_ENC_ECO,100,50)==50);
-    puts("Vault adaptive, read-ahead, burst and thermal guard checks passed");
+    assert(vkpg_full_wait(1,1,0,1,0));
+    assert(!vkpg_full_wait(0,1,0,1,0));
+    assert(!vkpg_full_wait(1,0,0,1,0));
+    assert(!vkpg_full_wait(1,1,1,1,0));
+    assert(!vkpg_full_wait(1,1,0,0,0));
+    assert(!vkpg_full_wait(1,1,0,1,1));
+    assert(!vkpg_thermal_hold(-1));
+    assert(!vkpg_thermal_hold(0));
+    assert(!vkpg_thermal_hold(1));
+    assert(vkpg_thermal_hold(2));
+    assert(vkpg_thermal_hold(3));
+    puts("Vault adaptive, read-ahead, burst, thermal and precompiler policy checks passed");
     return 0;
 }

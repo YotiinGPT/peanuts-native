@@ -790,6 +790,15 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         if ("010096F00FF22000".equals(id)) {
             env.add("DM_VK_GPU_FLOOR=0");
             env.add("DM_VK_THERMAL_GUARD=1"); // Core 04: experimental soft guard, original OS thermal cap stays active
+            if (!dev.peanuts.build.ShaderCapture.active(this)) {
+                // Core 05: prepare the profile's shader pairs and discovered pipeline keys before play.
+                // Preserve upstream memory/driver guards, user overrides and Play anyway.
+                env.add("DM_VK_PREWARM_FULL=1");
+                env.add("DM_VK_PSO_PREP=1");
+                env.add("DM_VK_PSO_PREP_THREADS=2");
+                env.add("DM_VK_PREP_THERMAL=1");
+                env.add("DM_VK_HOT_WAIT_MS=0");
+            }
             // Use existing ordered encoder batching and futex waits; do not change resource ownership.
             env.add("DM_VK_ENC_BATCH=8192");
             env.add("DM_VK_ENC_SPIN=100");

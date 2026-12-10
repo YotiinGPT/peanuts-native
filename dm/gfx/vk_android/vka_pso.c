@@ -175,7 +175,9 @@ static _Atomic uint64_t g_save_ns_total, g_hy_draws, g_pw_wait_ns;
 static void pw_load(void); static void pw_start(int wait); static int pw_save(void);
 static void cw_start(void);   // PEANUTS: the compute warm-up (cw_main)
 static void pcl_open(void); static void pcl_save(int force); static void pp_prepare(void); static _Atomic int g_pcl_due;   // PEANUTS: the shader parts' cache and the preparing step (below)
-static int g_pw_startup;
+static int g_pw_startup, g_pw_full_wait;
+static _Atomic int g_prep_deferred;
+int dm_thermal_now(void);
 static _Atomic int g_pw_start_total = -1;   // -1 before the startup phase is decided
 static _Atomic uint32_t g_pw_processed;
 static pthread_t g_pw_workers[4];
@@ -370,7 +372,8 @@ void vka_pso_prepare_launch(void) {
     const char *enabled = getenv("DM_VK_PREWARM");
     int seed = dm_vk_prewarm_seed_len && VKA_ENV("DM_VK_PREWARM_SEED", 1);
     int sw = sw_on();   // PEANUTS: Smoother next start (learning on): a start without the profile's seed, and one on a driver that does not prewarm, waits too
-    if ((seed || sw) && (!enabled || atoi(enabled) > 0) && !getenv("DM_GLSLC_CAPTURE")   // PEANUTS: sw
+    int full = VKA_ENV("DM_VK_PREWARM_FULL", 0) == 1;
+    if ((seed || sw || full) && (!enabled || atoi(enabled) > 0) && !getenv("DM_GLSLC_CAPTURE")   // PEANUTS: sw
         && vka_init() && (!V.qcom_old || enabled || sw)) {   // PEANUTS: sw
         g_pw_startup = 1;
         pc_open();    // the workers use the same once too, so join only after it returns
@@ -388,6 +391,26 @@ void vka_pso_prepare_launch(void) {
 
 // PEANUTS: the launcher's Play anyway on the Preparing shaders screen: what is prepared so far is kept, the rest is prepared at the next start
 void nxhost_prewarm_skip(void) { atomic_store(&g_pp_skip, 1); }
+// Only during explicit startup preparation. Do not interrupt an in-flight Vulkan call.
+// dm_thermal_now: cached OS status, 2=serious, 3=critical, -1=unknown.
+// Stop after 20 s of sustained serious heat; retain completed work for next launch.
+static int prep_thermal_ok(void) {
+    if (atomic_load(&g_prep_deferred) || atomic_load(&g_pp_skip)) return 0;
+    if (VKA_ENV("DM_VK_PREP_THERMAL", 0) != 1) return 1;
+    if (!vkpg_thermal_hold(dm_thermal_now())) return 1;
+    uint64_t t0=now_ns();
+    static _Atomic int announced;
+    if (!atomic_exchange(&announced,1)) VLOG("Core precompiler: thermal pause (serious or higher); waiting up to 20 s");
+    while (!atomic_load(&g_pp_skip) && !atomic_load(&g_prep_deferred)) {
+        if (!vkpg_thermal_hold(dm_thermal_now())) return 1;
+        if (now_ns()-t0 >= 20000000000ull) {
+            if (!atomic_exchange(&g_prep_deferred,1)) VLOG("Core precompiler: thermal pause budget reached; remaining work deferred to next launch");
+            return 0;
+        }
+        usleep(250000);
+    }
+    return 0;
+}
 
 int64_t nxhost_prewarm_progress(void) {
     int total = atomic_load(&g_pw_start_total);
@@ -1529,8 +1552,16 @@ static void *pw_main(void *a) {
     uint32_t sw_cur = UINT32_MAX;   // PEANUTS: the record in hand, for sw_step (Smoother next start)
     for (;; sw_step(&sw_cur)) {   // PEANUTS: report each processed key while the start waits for them (sw_step, g_pw_counting)
         pause_point();
+        if (g_pw_full_wait) {
+            if (!prep_thermal_ok()) break;
+            if (vkpg_low_mem(mem_avail_mb(), mem_mb)) {
+                static _Atomic int once;
+                if (!atomic_exchange(&once,1)) VLOG("Core precompiler: known pipeline preparation stopped at memory floor; remaining keys retained");
+                break;
+            }
+        }
         if (g_sw_only && mem_mb) { uint64_t av = mem_avail_mb(); if (av && av < mem_mb) { static _Atomic int once; if (!atomic_exchange(&once, 1)) VLOG("Smoother next start: the prewarm stopped at %llu MB available (DM_VK_PREWARM_MEM_MB=%u): this driver holds memory for each pipeline", (unsigned long long)av, mem_mb); break; } }   // PEANUTS: on a driver that does not prewarm, every thread stops (before the wait below, which would wait for a thread that stopped)
-        if (me > 0 && mem_mb && !g_sw_only) { uint64_t t0 = 0, av; while ((av = mem_avail_mb()) && av < mem_mb && nm < limit && atomic_load(&g_pw_next) < limit - nm) { if (!t0) t0 = now_ns(); usleep(250000); pause_point(); }   // PEANUTS: !g_sw_only
+        if (me > 0 && mem_mb && !g_sw_only && !g_pw_full_wait) { uint64_t t0 = 0, av; while ((av = mem_avail_mb()) && av < mem_mb && nm < limit && atomic_load(&g_pw_next) < limit - nm) { if (!t0) t0 = now_ns(); usleep(250000); pause_point(); }   // PEANUTS: !g_sw_only
                                 if (t0) atomic_fetch_add(&g_pw_memwait_ns, now_ns() - t0); }
         if (g_sw_tf_n && !atomic_load(&g_pp_skip)) { uint32_t t = atomic_fetch_add(&g_sw_tf_next, 1); if (t < g_sw_tf_n) { sw_tf_make(t); continue; } }   // PEANUTS: Smoother next start's capture pipelines first (sw_tf_make)
         uint32_t i = me == 0 ? atomic_fetch_add(&g_pw_next_mesh, 1) : nm;   // the mesh thread: the next mesh record while there is one
@@ -1639,7 +1670,16 @@ static void pw_start(int wait) {
     if (g_pw_limit > max) { g_pw_limit = max; if (g_pw_mesh_count > max) g_pw_mesh_count = max; }
     if (g_sw_mark) { uint32_t c = 0; for (uint32_t i = 0; i < g_pw_limit; i++) c += g_sw_mark[i]; g_sw_hot_n = c; }
     g_sw_hot_n += g_sw_tf_n;   // (the capture pipelines are the runs before's too: made first, waited for)
-    g_sw_only = sw_only; g_sw_wait = g_pw_startup && g_sw_hot_n > 0;
+    g_sw_only = sw_only;
+    // Opt-in full known-key preparation, including partially prepared/warm caches.
+    // Never override the old Qualcomm driver's memory restriction.
+    g_pw_full_wait = vkpg_full_wait(VKA_ENV("DM_VK_PREWARM_FULL", 0)==1,
+        g_pw_startup, V.qcom_old, g_pc && g_pc_path[0], sw_only);
+    g_sw_wait = g_pw_startup && g_sw_hot_n > 0 && !g_pw_full_wait;
+    if (g_pw_full_wait) {
+        wait=1;
+        VLOG("Core precompiler: waiting for %u known pipeline keys plus %u capture keys, before guest entry", g_pw_limit, g_sw_tf_n);
+    }
     if (g_sw_wait) wait = 0;   // (a cold cache too: the start waits for those, the rest is made in the background)
     if (sw_on()) VLOG("Smoother next start: %u of the list's %u pipelines are ones the runs before used, and %u transform feedback capture pipelines: made first%s%s", g_sw_hot_n - g_sw_tf_n, g_pw_load_n, g_sw_tf_n,
                       g_sw_wait ? ", before the game starts" : wait ? ", the start waits for the whole list (a cold pipeline cache)" : "", sw_only ? ", and only they (this driver does not prewarm)" : "");
@@ -1657,7 +1697,7 @@ static void pw_start(int wait) {
     }
     if ((wait || g_sw_wait) && g_pw_threads) {   // PEANUTS: g_sw_wait
         atomic_store(&g_pw_counting, 1);   // PEANUTS (the threads wait on g_pw_start_mu until it is unlocked below)
-        atomic_store(&g_pw_start_total, (int)(wait ? g_pw_limit : g_sw_hot_n));   // PEANUTS: g_sw_hot_n
+        atomic_store(&g_pw_start_total, (int)(wait ? g_pw_limit + (g_pw_full_wait ? g_sw_tf_n : 0) : g_sw_hot_n));   // PEANUTS: g_sw_hot_n
         VLOG("startup prewarm: preparing %u pipeline keys before guest entry", wait ? g_pw_limit : g_sw_hot_n);   // PEANUTS: g_sw_hot_n (the rest of the list goes on in the background)
     }
     if (!g_pw_threads) free(g_pw_offsets);
@@ -2090,6 +2130,12 @@ static void *pp_main(void *a) {
         if (i < g_pp_total && !atomic_load(&g_pp_skip) && !atomic_load(&g_pg_lowmem) && vkpg_low_mem(mem_avail_mb(), g_pg_floor)) {
             if (!atomic_exchange(&g_pg_lowmem, 1)) VLOG("preparing shaders: MemAvailable %llu MiB, under %llu MiB (DM_VK_PSO_PREP_MIN_AVAIL_MB): stopped before program %u; the rest is prepared at the next start", (unsigned long long)mem_avail_mb(), (unsigned long long)g_pg_floor, i);
         }
+        if (i < g_pp_total && !atomic_load(&g_pg_lowmem) && !prep_thermal_ok()) {
+            /* Record the earliest unprocessed index, even if other workers have completed later ones. */
+            uint32_t l=atomic_load(&g_pp_left);
+            while (i < l && !atomic_compare_exchange_weak(&g_pp_left,&l,i)) {}
+            i=g_pp_total;
+        }
         if (i < g_pp_total && (atomic_load(&g_pp_skip) || atomic_load(&g_pg_lowmem))) { uint32_t l = atomic_load(&g_pp_left); while (i < l && !atomic_compare_exchange_weak(&g_pp_left, &l, i)) {} i = g_pp_total; }
         if (i >= g_pp_total) { atomic_store(&g_pp_cur[me], UINT32_MAX); break; }
         atomic_store(&g_pp_cur[me], i);
@@ -2145,7 +2191,8 @@ static void pp_prepare(void) {
     uint32_t made_to = atomic_load(&g_pp_left) < g_pp_total ? atomic_load(&g_pp_left) : g_pp_total;
     pp_mark(made_to);
     if (atomic_load(&g_pg_skipped)) VLOG("preparing shaders: %u program(s) left out (a run ended inside them)", (unsigned)atomic_load(&g_pg_skipped));
-    if (made_to < g_pp_total) VLOG("preparing shaders: stopped at %u of %u programs (Play anyway): the rest is prepared at the next start", made_to, g_pp_total);
+    if (made_to < g_pp_total) VLOG("preparing shaders: stopped at %u of %u programs (%s): the rest is prepared at the next start", made_to, g_pp_total,
+        atomic_load(&g_pp_skip) ? "Play anyway" : atomic_load(&g_prep_deferred) ? "thermal guard" : atomic_load(&g_pg_lowmem) ? "memory floor" : "deferred");
     pthread_mutex_lock(&g_save_mu); pcl_save(1); pthread_mutex_unlock(&g_save_mu);
     // The modules of every program were made for it: dropped, once the prewarm threads (which use modules too) are done and while no library is kept by module
     while (atomic_load(&g_pw_running) > 0) usleep(20000);
