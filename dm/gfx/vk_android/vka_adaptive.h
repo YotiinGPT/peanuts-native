@@ -1,6 +1,7 @@
 #ifndef VKA_ADAPTIVE_H
 #define VKA_ADAPTIVE_H
 #include "vka_efficiency.h"
+#include <stdint.h>
 /* A policy only: the existing encoder keeps all command order and flushes. */
 enum { VKA_ENC_NORMAL, VKA_ENC_PRESSURE, VKA_ENC_ECO };
 typedef struct { int mode, good, bad; } vka_adaptive;
@@ -52,6 +53,23 @@ static inline int vka_adaptive_step3(vka_adaptive *s, int target, double fps, do
     }
     double scale=target/60.0;
     return vka_adaptive_step2(s,fps/scale,gpu90*scale,span90*scale,rec*scale,samples);
+}
+/* Core 03: react only to measured encoder blocking, not GPU or I/O stalls.
+ * At most four drained boundaries within 120ms, then 250ms cooldown.
+ * No forced clocks, extra workers, changes to spin, or resource ordering. */
+typedef struct { uint64_t last_ns, until_ns, cooldown_ns; unsigned remaining; } vka_burst;
+static inline int vka_burst_step(vka_burst *b, uint64_t now, uint64_t wait_ns, int enabled) {
+    if (!enabled || !now || now > UINT64_MAX-370000000ull ||
+        (b->last_ns && (now < b->last_ns || now-b->last_ns > 500000000ull))) {
+        *b=(vka_burst){0}; return 0;
+    }
+    b->last_ns=now;
+    if (b->remaining && now >= b->until_ns) b->remaining=0;
+    if (!b->remaining && now >= b->cooldown_ns && wait_ns >= 2000000ull && wait_ns < 100000000ull) {
+        b->remaining=4; b->until_ns=now+120000000ull; b->cooldown_ns=now+370000000ull;
+    }
+    if (!b->remaining) return 0;
+    --b->remaining; return 1;
 }
 static inline int vka_adaptive_batch(int mode, int batch) {
     if (batch != 8192) return batch; /* preserve custom tuning */

@@ -1,0 +1,7 @@
+# Core 03 — experimental encoder burst and learned pipeline startup
+
+Base build 55. Reported map transitions and occasional shader/pipeline stalls motivate two opt-in experiments. Existing PN_SHADERWATCH=1 learns actually used pipeline keys per driver, and prioritizes them on subsequent starts. New DM_VK_HOT_WAIT_MS=15000 bounds only the hot-list wait, not total preparation; existing background compiles, memory checks and Play anyway remain. Requires a prior learning run; does not add unknown pipeline keys or eliminate all runtime misses.
+
+DM_VK_ENC_BURST=1 observes cumulative replay encoder blocking at drained submission boundaries. Prior delta 2–<100 ms allows four smaller batch boundaries within 120ms with 250ms cooldown after the window. Only when adaptive encoder is enabled and configured batch 8192. Does not change the spin setting, Vulkan ordering, fences, CPU affinity, graphics quality or FPS cap. Not a fix for pure GPU, storage, or texture creation stalls. Use 0 to disable. Tests cover activation, expiration, cooldown, disabled and invalid timing. CI runs existing native and Android checks.
+
+Start A/B with only PN_SHADERWATCH=1 and DM_VK_HOT_WAIT_MS=15000 on same driver. Save/exit normally; next session compare pipeline misses and skipped draws. Separately test DM_VK_ENC_BURST=1. Preserve existing streaming options. No changes to game binaries, shader ABI, saves or signing. No device gains claimed. Further image creation and queue redesign are deferred pending matched profiling.

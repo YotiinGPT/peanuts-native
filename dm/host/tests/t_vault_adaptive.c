@@ -70,6 +70,24 @@ int main(void) {
     assert(vka_adaptive_step3(&c,45,45,10,15,7,300)==VKA_ENC_NORMAL && !c.good && !c.bad);
     assert(vka_adaptive_step3(&c,30,30,NAN,30,14,150)==VKA_ENC_NORMAL);
     assert(vka_adaptive_step3(&c,30,30,20,30,14,20)==VKA_ENC_NORMAL);
-    puts("Vault adaptive policy, multi-rate policy and read-ahead bounds: 61 checks passed");
+    vka_burst u={0};
+    assert(!vka_burst_step(&u,1000000000ull,1000000,1));
+    assert(vka_burst_step(&u,1010000000ull,2000000,1));
+    assert(vka_burst_step(&u,1020000000ull,0,1));
+    assert(vka_burst_step(&u,1030000000ull,0,1));
+    assert(vka_burst_step(&u,1040000000ull,0,1));
+    assert(!vka_burst_step(&u,1050000000ull,5000000,1));
+    assert(vka_burst_step(&u,1380000000ull,3000000,1));
+    assert(!vka_burst_step(&u,1500000000ull,0,1));
+    assert(!vka_burst_step(&u,1750000000ull,100000000,1));
+    assert(vka_burst_step(&u,1760000000ull,4000000,1));
+    assert(!vka_burst_step(&u,1770000000ull,4000000,0));
+    assert(!u.remaining && !u.cooldown_ns);
+    assert(!vka_burst_step(&u,UINT64_MAX,5000000,1));
+    assert(vka_burst_step(&u,2000000000ull,3000000,1));
+    assert(!vka_burst_step(&u,1990000000ull,3000000,1));
+    assert(vka_burst_step(&u,2100000000ull,3000000,1));
+    assert(!vka_burst_step(&u,2800000000ull,3000000,1));
+    puts("Vault adaptive, read-ahead and bounded encoder burst checks passed");
     return 0;
 }

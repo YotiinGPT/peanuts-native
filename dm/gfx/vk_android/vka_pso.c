@@ -1376,13 +1376,23 @@ static void sw_step(uint32_t *cur) {   // pw_main, after each record: the start'
 // vka_pso_prepare_launch: the start waits for those records only; the threads go on with the rest of the list in the background (where the driver prewarms it)
 static void sw_wait_hot(void) {
     uint64_t t0 = now_ns();
-    while (atomic_load(&g_sw_hot_done) < g_sw_hot_n && atomic_load(&g_pw_running) > 0 && !atomic_load(&g_pp_skip)) usleep(5000);
+    // Optional bound on the existing learned-pipeline startup wait only.
+    // Do not cancel a compile or bypass memory gates; workers continue normally.
+    int ms = VKA_ENV("DM_VK_HOT_WAIT_MS", 0);
+    if (ms < 0) ms = 0;
+    if (ms > 60000) ms = 60000;
+    int timed_out = 0;
+    while (atomic_load(&g_sw_hot_done) < g_sw_hot_n && atomic_load(&g_pw_running) > 0 && !atomic_load(&g_pp_skip)) {
+        if (ms && now_ns()-t0 >= (uint64_t)ms*1000000ull) { timed_out = 1; break; }
+        usleep(5000);
+    }
+    if (timed_out) VLOG("Core learned pipeline wait budget %d ms reached; remaining compiles continue under existing gates", ms);
     for (int i = 0; i < g_pw_threads; i++) pthread_detach(g_pw_workers[i]);
     atomic_store(&g_pw_counting, 0); atomic_store(&g_sw_wait, 0);   // the start's progress is pp_prepare's from here (it counts in g_pw_processed); a pp_prepare with
                                                                      // programs to prepare still waits for these threads before it drops the shader modules, as before
     uint32_t done = atomic_load(&g_sw_hot_done);
     VLOG("Smoother next start: %u of the %u pipelines the runs before used made before the game starts, in %.2f s%s%s", done, g_sw_hot_n, (now_ns() - t0) / 1e9,
-         atomic_load(&g_pp_skip) ? " (Play anyway)" : done < g_sw_hot_n ? " (the threads stopped: memory)" : "",
+         atomic_load(&g_pp_skip) ? " (Play anyway)" : timed_out ? " (startup wait budget)" : done < g_sw_hot_n ? " (the threads stopped: memory)" : "",
          g_sw_only ? "; the rest of the list is not made ahead on this driver" : "; the rest of the list follows in the background");
 }
 // PEANUTS end

@@ -890,3 +890,6 @@ DM_VAULT_TEXTURE_FILTER	player	Vault Native (Android, restart; default off): sel
 DM_VK_DRV_MEMO2	switch	(Android, next submission, default 0) two-entry driver segment memo; exact byte comparison for older entries; both invalidated at submission start. Experimental A/B only, requires DM_VK_DRV_MEMO.
 
 DM_VK_UPLOAD_INLINE_META	switch	(Android, live, default 0; Core experiment 02 defaults to 1 in BL2) use up to 16 inline piece records and 64 inline row-part records per parallel upload; checked heap fallback, identical content, order and synchronization. Logs cumulative inline hits every 256 batches. 0 restores original heap allocation.
+
+DM_VK_ENC_BURST	switch	(Android, drained submission boundary, default 0) optional encoder wait-driven 4 KiB batches for at most four boundaries within 120 ms, with cooldown; only adaptive encoder enabled and configured batch 8192. Uses prior encoder blocked time >=2 ms and <100 ms. Original spin, ordering and clocks unchanged.
+DM_VK_HOT_WAIT_MS	switch	(Android, restart, default 0) optional limit (up to 60000 ms) on the existing PN_SHADERWATCH learned-pipeline wait before guest launch. Does not cancel compiles, change memory gates, or limit the whole preparing stage.
