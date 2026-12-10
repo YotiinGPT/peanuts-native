@@ -71,6 +71,35 @@ static inline int vka_burst_step(vka_burst *b, uint64_t now, uint64_t wait_ns, i
     if (!b->remaining) return 0;
     --b->remaining; return 1;
 }
+/* Core 04: soft thermal guard, independent of the OS's hard thermal cap.
+ * Headroom is a dimensionless vendor prediction, not degrees Celsius.
+ * Experimental thresholds: enter at .60 or light thermal status, leave
+ * after two cool windows at <= .50 with status NONE. Invalid data cannot
+ * grant a low-spin mode. Never change FPS cap, CPU/GPU clocks or priority. */
+enum { VKA_THERM_NO_BURST=1, VKA_THERM_LOW_SPIN=2 };
+typedef struct { int warm, cool; } vka_thermal_guard;
+static inline unsigned vka_thermal_step(vka_thermal_guard *s, int enabled, int status, double head,
+        int target, double fps, double gpu90, double span90, double rec, int samples) {
+    if (!enabled) { *s=(vka_thermal_guard){0}; return 0; }
+    int known_head = head >= 0 && head <= 10;
+    if (status < 0 && !known_head) { *s=(vka_thermal_guard){0}; return 0; }
+    if (status >= 1 || (known_head && head >= .60)) { s->warm=1; s->cool=0; }
+    else if (s->warm && status == 0 && known_head && head <= .50) {
+        if (++s->cool >= 2) *s=(vka_thermal_guard){0};
+    } else s->cool=0;
+    if (!s->warm) return 0;
+    unsigned flags=VKA_THERM_NO_BURST;
+    if (status >= 0 && status < 3 && (target == 30 || target == 40 || target == 60) &&
+        vka_window_valid(fps,gpu90,span90,rec,samples)) {
+        double budget=1000.0/target;
+        if (fps >= .99*target && gpu90 <= .80*budget && span90 <= 1.15*budget && rec <= .65*budget)
+            flags |= VKA_THERM_LOW_SPIN;
+    }
+    return flags;
+}
+static inline int vka_thermal_spin(unsigned flags, int mode, int configured, int spin) {
+    return (flags & VKA_THERM_LOW_SPIN) && mode != VKA_ENC_PRESSURE && configured == 100 && spin > 50 ? 50 : spin;
+}
 static inline int vka_adaptive_batch(int mode, int batch) {
     if (batch != 8192) return batch; /* preserve custom tuning */
     return mode == VKA_ENC_PRESSURE ? 4096 : mode == VKA_ENC_ECO ? 16384 : batch;

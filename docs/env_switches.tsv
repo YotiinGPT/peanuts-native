@@ -893,3 +893,5 @@ DM_VK_UPLOAD_INLINE_META	switch	(Android, live, default 0; Core experiment 02 de
 
 DM_VK_ENC_BURST	switch	(Android, drained submission boundary, default 0) optional encoder wait-driven 4 KiB batches for at most four boundaries within 120 ms, with cooldown; only adaptive encoder enabled and configured batch 8192. Uses prior encoder blocked time >=2 ms and <100 ms. Original spin, ordering and clocks unchanged.
 DM_VK_HOT_WAIT_MS	switch	(Android, restart, default 0) optional limit (up to 60000 ms) on the existing PN_SHADERWATCH learned-pipeline wait before guest launch. Does not cancel compiles, change memory gates, or limit the whole preparing stage.
+
+DM_VK_THERMAL_GUARD	switch	(Android, live, default 0; Core 04 BL2 default 1) reuse pace-window thermal status/headroom. At status >=1 or headroom >=0.60 suppress optional encoder burst; release after two status-0 windows with headroom <=0.50. When warm and valid 30/40/60 FPS telemetry shows slack, reduce standard 100 us active spin to 50 us, except pressure mode. No change to frame cap, ADPF thresholds, clocks, graphics or Vulkan synchronization. Experimental thresholds, not Celsius. 0 restores previous behavior.

@@ -497,12 +497,35 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
      * the host's present, which draws them into the game's images (Overlay.Block, redrawn only when the text changed), so the window over the SurfaceView stays still; the
      * views show them only while the present does not (not yet drawn, DM_VK_OVERLAY=0, a failure), the top-right one set again only when its text changed
      */
+    // Core 04: sparse battery telemetry, independent of whether the HUD is visible.
+    // ACTION_BATTERY_CHANGED reports battery temperature in tenths of a degree C.
+    // Not SoC/skin temperature; no privileged sysfs access and no registered receiver.
+    private long vaultBatteryAt = -1;
+    private void vaultBatteryTick() {
+        if (!"010096F00FF22000".equals(titleId()) || !started || !resumedNow) return;
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (vaultBatteryAt >= 0 && now - vaultBatteryAt < 15000) return;
+        vaultBatteryAt = now;
+        try {
+            android.content.Intent b = registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
+            if (b == null) { Native.note("Core battery: unavailable"); return; }
+            int temp=b.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, Integer.MIN_VALUE);
+            int level=b.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1);
+            int scale=b.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1);
+            int plugged=b.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, -1);
+            int mv=b.getIntExtra(android.os.BatteryManager.EXTRA_VOLTAGE, -1);
+            String c=temp >= -200 && temp <= 1000 ? String.format(Locale.US,"%.1f C",temp/10.0) : "unavailable";
+            int pct=level >= 0 && scale > 0 && level <= scale ? Math.round(100f*level/scale) : -1;
+            Native.note("Core battery: " + c + ", charge " + pct + "%, plugged " + plugged + ", voltage " + mv + " mV");
+        } catch (RuntimeException ex) { Native.note("Core battery: unavailable (" + ex.getClass().getSimpleName() + ")"); }
+    }
     private void fpsTick() {
         dev.peanuts.launch.PlayTime.tick(this, titleId(), started && resumedNow && !stopped && !paused && prewarmCover == null);   // PEANUTS: total play time (only while the game runs, not behind "Preparing shaders")
         // PEANUTS: Stable 30 uses a window-local 60 Hz mode; requested FG and the running cap are authoritative.
         if (started && resumedNow && !stopped && !paused) runningDisplayMode.update(this, Native.fpsCapStatus(), Native.frameGenEnabled());
         else runningDisplayMode.clear(this);
         if (stopped || paused) { ui.postDelayed(this::fpsTick, 2000); return; }   // nothing to show: no readings (thermal, battery, the host's counters) while suspended
+        vaultBatteryTick();
         if (started && resumedNow) presentationDeadlineUpdate();   // PEANUTS: reuse the active 500 ms tick, after the mode request
         boolean on = overlayOn() && !dev.peanuts.ui.GameScreen.hidesOverlay(this);   // PEANUTS: && !GameScreen.hidesOverlay (the second screen's stats page is up)
         CharSequence t = on ? stats.tick() : null, g = on && dev.peanuts.overlay.Hud.tagOn(this) ? tag.getText() : null;   // PEANUTS: Hud.tagOn (off by default under the pill)
@@ -766,6 +789,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         // Keep ADPF and Android thermal protection intact. User environment settings are applied later.
         if ("010096F00FF22000".equals(id)) {
             env.add("DM_VK_GPU_FLOOR=0");
+            env.add("DM_VK_THERMAL_GUARD=1"); // Core 04: experimental soft guard, original OS thermal cap stays active
             // Use existing ordered encoder batching and futex waits; do not change resource ownership.
             env.add("DM_VK_ENC_BATCH=8192");
             env.add("DM_VK_ENC_SPIN=100");

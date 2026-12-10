@@ -1,0 +1,9 @@
+# Core 04 — thermal guard and battery telemetry
+
+Base: build 56. Goal: reduce unnecessary CPU wake/spin work while preserving the selected frame rate and graphics. No claim of a measured temperature improvement yet.
+
+BL2 defaults to DM_VK_THERMAL_GUARD=1 in this experimental branch. The existing pace-window thermal sample is reused. No new per-draw or per-submission thermal binder queries. Warm enters at status >=1 or headroom >=0.60, leaves after two status-0 windows <=0.50. Headroom is not temperature. Unknown data cannot grant reduced spin. Warm suppresses the optional encoder burst (even if enabled manually). For valid 30/40/60 FPS, actual rate >=99%, GPU p90 <=80% budget, span <=115%, recording <=65%, standard 100us spin may reduce to 50us except pressure mode. The original V2/V3 adaptive batch policy and custom spin values remain. No forced clocks, affinity, FPS cap changes, ADPF threshold changes, changes to Vulkan ownership, extra compile workers or bypass of OS protection. The existing hard thermal cap stays.
+
+Java logs Android battery temperature, percentage, plugged status and voltage every 15s in active BL2 session, even with HUD off. Missing measurements explicitly unavailable/-1. Battery temperature is not GPU/CPU junction temperature. No permission changes. This is not a power meter.
+
+Rollback DM_VK_THERMAL_GUARD=0. Existing experimental overrides preserved. Compare build 56 and 57 from similar initial temperature, driver, resolution, frame cap, brightness, unplugged and same route; track battery delta, headroom, FPS, 1% lows and guard transitions. First 5 seconds use existing policy until sampled. New tests cover hysteresis, unavailable sensors, slack, pressure and custom settings. No changes to learned-pipeline waiting, prewarm gates, executable or shaders. ADPF efficiency V3 deferred until paired thermal data is available.

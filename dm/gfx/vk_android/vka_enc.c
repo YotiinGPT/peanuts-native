@@ -14,6 +14,7 @@
 #include "vka.h"
 #include "vka_adaptive.h"
 int vka_adaptive_encoder_mode(void);
+unsigned vka_thermal_encoder_flags(void);
 #include <linux/futex.h>
 #include <sys/syscall.h>
 #include <unistd.h>
@@ -526,7 +527,8 @@ void vka_enc_start(VkCommandBuffer cb) {
     static vka_burst burst;
     static uint64_t last_wait, burst_starts;
     static int have_wait;
-    int enabled = policy && configured_batch == 8192 && VKA_ENV("DM_VK_ENC_BURST", 0) == 1;
+    unsigned thermal = VKA_ENV("DM_VK_THERMAL_GUARD", 0)==1 ? vka_thermal_encoder_flags() : 0;
+    int enabled = policy && configured_batch == 8192 && VKA_ENV("DM_VK_ENC_BURST", 0) == 1 && !(thermal & VKA_THERM_NO_BURST);
     if (enabled) {
         uint64_t total = vka_enc_waits(), delta = have_wait && total >= last_wait ? total-last_wait : 0;
         last_wait = total; have_wait = 1;
@@ -538,7 +540,9 @@ void vka_enc_start(VkCommandBuffer cb) {
         }
     } else { burst = (vka_burst){0}; have_wait = 0; }
     { int bt = vka_adaptive_batch(batch_mode, configured_batch); g_batch = bt < 0 ? 0 : bt > (1 << 20) ? (1 << 20) : (uint32_t)bt; }
-    { int us = vka_adaptive_spin(mode, VKA_ENV("DM_VK_ENC_SPIN", 200)); atomic_store_explicit(&g_spin_ns, (uint64_t)(us < 0 ? 0 : us > 100000 ? 100000 : us) * 1000, memory_order_relaxed); }
+    { int cfg = VKA_ENV("DM_VK_ENC_SPIN", 200);
+      int us = vka_thermal_spin(thermal, mode, cfg, vka_adaptive_spin(mode, cfg));
+      atomic_store_explicit(&g_spin_ns, (uint64_t)(us < 0 ? 0 : us > 100000 ? 100000 : us) * 1000, memory_order_relaxed); }
     { int tb = VKA_ENV("DM_VK_ENC_TAIL", 16384); atomic_store_explicit(&g_tail_every, tb <= 0 ? 0 : tb > (1 << 20) ? (1u << 20) : (uint32_t)tb, memory_order_relaxed); }   // live: from this submission
     { int n = VKA_ENV("DM_VK_ENC_SAMPLE", 16); atomic_store_explicit(&g_enc_sample, n <= 0 ? 0u : n > 1024 ? 1024u : (unsigned)n, memory_order_relaxed); }
     atomic_store(&g_ecb, cb);

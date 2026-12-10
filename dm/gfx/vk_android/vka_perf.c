@@ -45,7 +45,9 @@ static int64_t g_target = 16666667;
 static vkeff_state g_eff;
 static int g_eff_failed;   // all efficiency state is protected by g_mu
 static _Atomic int g_adaptive_encoder;
+static _Atomic unsigned g_thermal_flags;
 int vka_adaptive_encoder_mode(void) { return atomic_load_explicit(&g_adaptive_encoder, memory_order_relaxed); }
+unsigned vka_thermal_encoder_flags(void) { return atomic_load_explicit(&g_thermal_flags, memory_order_relaxed); }
 
 static int avail(void) {
     if (g_state) return g_state > 0;
@@ -308,10 +310,13 @@ static void pace_cost(uint64_t f, double nf, uint64_t draws, double rec_ms) {
 }
 static void pace_tick(double period_s) {
     static vkpace P; static uint64_t sampled; static vka_adaptive adaptive;
+    static vka_thermal_guard thermal;
+    static int thermal_target;
     int ms = VKA_ENV("DM_VK_PACE_LOG", 5000);
     if (ms <= 0) {   // no timing evidence: stop preferring efficiency if logging was disabled live
         if (P.t0) { efficiency_window(0, 0, 0, 0, 0); P.t0 = 0; }
         adaptive = (vka_adaptive){0}; atomic_store_explicit(&g_adaptive_encoder, VKA_ENC_NORMAL, memory_order_relaxed);
+        thermal=(vka_thermal_guard){0}; atomic_store_explicit(&g_thermal_flags, 0, memory_order_relaxed);
         return;
     }
     uint64_t now = now_ns(), f = vka_frame(), draws = 0, rec = 0, cpu = vka_worker_sub_cpu(); mtl_stats(NULL, &draws); vka_worker_waits(NULL, &rec);
@@ -328,6 +333,14 @@ static void pace_tick(double period_s) {
     double gp90 = vkpace_pct(P.gpu_us, P.ng, 90), sp90 = vkpace_pct(P.span_us, P.ns, 90);
     double rm = nf ? (rec - P.rec0) / 1e6 / nf : 0.0;
     int samples = P.ng < P.ns ? P.ng : P.ns;
+    // Reuse the existing sampled thermal data; no extra binder calls on the draw path.
+    if (thermal_target != wfps || s > 15.0) thermal=(vka_thermal_guard){0};
+    thermal_target=wfps;
+    unsigned tf=vka_thermal_step(&thermal, VKA_ENV("DM_VK_THERMAL_GUARD", 0)==1,
+        th, head, wfps, nf/s, gp90, sp90, rm, s>15.0 ? 0 : samples);
+    unsigned tf_old=atomic_exchange_explicit(&g_thermal_flags, tf, memory_order_relaxed);
+    if (tf_old != tf) VLOG("Core thermal guard: flags %u -> %u (1=no burst, 2=low spin), status %d, headroom %.2f, %.1f fps, GPU %.1f ms, span %.1f ms, record %.1f ms",
+        tf_old, tf, th, (double)head, nf/s, gp90, sp90, rm);
     if (VKA_ENV("DM_VK_ADPF_EFFICIENT", 0)) efficiency_window(nf / s, gp90, sp90, rm, samples);
     else efficiency_window(0, 0, 0, 0, 0);
     // Only tune the 60-fps window; the existing thermal cap and all synchronization remain unchanged.
