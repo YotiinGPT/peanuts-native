@@ -2077,19 +2077,26 @@ static void pcl_save(int force) {
     free(d);
 }
 // The shader parts of one program, compiled into the driver's cache (or found there). 1 = made; 0 = not a program of this kind (a missing shader, mesh, compute) or refused
-static int prog_parts(const prec *r) {
+enum { PP_OK=1, PP_MISSING=-1, PP_UNSUPPORTED=-2, PP_LAYOUT=-3, PP_ALLOC=-4, PP_STATE=-5, PP_LINK=-6 };
+static _Atomic uint64_t g_pp_reason[7];
+static int prog_parts_reason(const prec *r) {
     vka_shader *sh[VKA_NSTAGE] = {0}; vka_layout lay;
-    if (!r->n || r->n > 6 || !vka_shaders_by_keys(r->md, r->n, sh) || !sh[0] || sh[5] || sh[6] || sh[7]) return 0;
-    if (!vka_layout_of(sh, 0, &lay)) return 0;
+    if (!r->n || r->n > 6) return PP_UNSUPPORTED;
+    if (!vka_shaders_by_keys(r->md, r->n, sh)) return PP_MISSING;
+    if (!sh[0] || sh[5] || sh[6] || sh[7]) return PP_UNSUPPORTED;
+    if (!vka_layout_of(sh, 0, &lay)) return PP_LAYOUT;
     vka_gkey k; memset(&k, 0, sizeof k);
     k.samples = r->samples ? r->samples : 1; k.topo = (uint8_t)VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST; k.gl_depth = atomic_load(&g_prep_depth_zero) <= 0; k.vin_static = !V.vin_dyn;
     k.fs_variant = r->fs_variant; k.alpha_func = r->alpha_func; k.a2c = r->a2c; k.depth_clamp = r->depth_clamp; k.poly_mode = r->poly_mode; k.vin_u = r->vin_u; k.vin_s = r->vin_s;
-    if (k.fs_variant >= VKA_FS_RETYPE) return 0;   // (retyped by the targets' formats: not a state kept here)
-    pstate *P = malloc(sizeof *P); int ok = 0;
-    if (P && pstate_fill(P, sh, &lay, &k)) ok = gpl_link(P, &k, GPL_SHADERS) != VK_NULL_HANDLE;
+    if (k.fs_variant >= VKA_FS_RETYPE) return PP_UNSUPPORTED;
+    pstate *P = malloc(sizeof *P);
+    if (!P) return PP_ALLOC;
+    int result = !pstate_fill(P, sh, &lay, &k) ? PP_STATE :
+        gpl_link(P, &k, GPL_SHADERS) != VK_NULL_HANDLE ? PP_OK : PP_LINK;
     free(P);
-    return ok;
+    return result;
 }
+static int prog_parts(const prec *r) { return prog_parts_reason(r)==PP_OK; }
 // The preparing step (vka_pso_prepare_launch, before the game's code runs): the programs of the lists this cache file lacks, on DM_VK_PSO_PREP_THREADS threads. The
 // launcher shows nxhost_prewarm_progress. Every 30 s what is finished so far is saved (a step that is stopped goes on from there)
 #define PP_MAXT 8
@@ -2143,9 +2150,10 @@ static void *pp_main(void *a) {
         uint64_t ph = prec_hash(pp_rec(i));
         if (g_pg_nskip && vkpg_has(g_pg_skip, g_pg_nskip, ph)) { atomic_fetch_add(&g_pg_skipped, 1); atomic_fetch_add(&g_pw_processed, 1); continue; }
         pg_slot(me, ph);
-        int pm = prog_parts(pp_rec(i));
+        int pm = prog_parts_reason(pp_rec(i));
         pg_slot(me, 0);
-        if (pm) atomic_fetch_add(&g_pp_made, 1); else atomic_fetch_add(&g_pp_none, 1);
+        if (pm==PP_OK) atomic_fetch_add(&g_pp_made, 1);
+        else { atomic_fetch_add(&g_pp_none, 1); atomic_fetch_add(&g_pp_reason[-pm],1); }
         atomic_fetch_add(&g_pp_ns, now_ns() - t0);
         atomic_fetch_add(&g_pw_processed, 1);
     }
@@ -2190,6 +2198,10 @@ static void pp_prepare(void) {
     for (int i = 0; i < up; i++) pthread_join(th[i], NULL);
     uint32_t made_to = atomic_load(&g_pp_left) < g_pp_total ? atomic_load(&g_pp_left) : g_pp_total;
     pp_mark(made_to);
+    VLOG("Core precompiler reasons: missing lookup %llu, unsupported stages/state %llu, layout %llu, allocation %llu, state fill %llu, GPL link %llu",
+        (unsigned long long)atomic_load(&g_pp_reason[1]), (unsigned long long)atomic_load(&g_pp_reason[2]),
+        (unsigned long long)atomic_load(&g_pp_reason[3]), (unsigned long long)atomic_load(&g_pp_reason[4]),
+        (unsigned long long)atomic_load(&g_pp_reason[5]), (unsigned long long)atomic_load(&g_pp_reason[6]));
     if (atomic_load(&g_pg_skipped)) VLOG("preparing shaders: %u program(s) left out (a run ended inside them)", (unsigned)atomic_load(&g_pg_skipped));
     if (made_to < g_pp_total) VLOG("preparing shaders: stopped at %u of %u programs (%s): the rest is prepared at the next start", made_to, g_pp_total,
         atomic_load(&g_pp_skip) ? "Play anyway" : atomic_load(&g_prep_deferred) ? "thermal guard" : atomic_load(&g_pg_lowmem) ? "memory floor" : "deferred");

@@ -517,12 +517,22 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             String c=temp >= -200 && temp <= 1000 ? String.format(Locale.US,"%.1f C",temp/10.0) : "unavailable";
             int pct=level >= 0 && scale > 0 && level <= scale ? Math.round(100f*level/scale) : -1;
             Native.note("Core battery: " + c + ", charge " + pct + "%, plugged " + plugged + ", voltage " + mv + " mV");
+            // Signed current: Android convention positive charging, negative discharging.
+            // Not a GPU-only power measurement; instantaneous battery-side estimate.
+            android.os.BatteryManager bm = (android.os.BatteryManager)getSystemService(android.content.Context.BATTERY_SERVICE);
+            int ua = bm == null ? Integer.MIN_VALUE : bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
+            int avg = bm == null ? Integer.MIN_VALUE : bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CURRENT_AVERAGE);
+            String phase = prewarmCover != null ? "preparing" : "running";
+            if (ua != Integer.MIN_VALUE && mv > 0 && mv < 20000 && Math.abs((long)ua) <= 20000000L) {
+                Native.note(String.format(Locale.US,"Core power: phase %s, current %d uA, average %s uA, signed battery power %.3f W",
+                    phase, ua, avg == Integer.MIN_VALUE ? "unavailable" : Integer.toString(avg), ua * (double)mv / 1e9));
+            } else Native.note("Core power: phase " + phase + ", unavailable");
         } catch (RuntimeException ex) { Native.note("Core battery: unavailable (" + ex.getClass().getSimpleName() + ")"); }
     }
     private void fpsTick() {
         dev.peanuts.launch.PlayTime.tick(this, titleId(), started && resumedNow && !stopped && !paused && prewarmCover == null);   // PEANUTS: total play time (only while the game runs, not behind "Preparing shaders")
         // PEANUTS: Stable 30 uses a window-local 60 Hz mode; requested FG and the running cap are authoritative.
-        if (started && resumedNow && !stopped && !paused) runningDisplayMode.update(this, Native.fpsCapStatus(), Native.frameGenEnabled());
+        if (started && resumedNow && !stopped && !paused) runningDisplayMode.update(this, Native.fpsCapStatus(), Native.frameGenEnabled(), "010096F00FF22000".equals(titleId()));
         else runningDisplayMode.clear(this);
         if (stopped || paused) { ui.postDelayed(this::fpsTick, 2000); return; }   // nothing to show: no readings (thermal, battery, the host's counters) while suspended
         vaultBatteryTick();
@@ -803,7 +813,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             env.add("DM_VK_ENC_BATCH=8192");
             env.add("DM_VK_ENC_SPIN=100");
             env.add("DM_VK_PACE_PROF=64");   // fewer diagnostic counter reads, keep the pace and long-frame logs
-            env.add("DM_VK_ADPF_EFFICIENT=2");   // window hysteresis plus fast release on a long present
+            env.add("DM_VK_ADPF_EFFICIENT=3");   // Core 06: real delivered FPS and slack, bounded pipelined latency, fast release
             env.add("DM_VK_ENC_ADAPTIVE=2");    // require delivered FPS loss and CPU pressure before shrinking batches
             env.add("DM_FS_SUMMARY_ONLY=1");    // retain timings/errors, avoid verbose file-path logging
             env.add("DM_VAULT_NUP_READAHEAD=2"); // bounded asynchronous sequential hints, raw NUP only

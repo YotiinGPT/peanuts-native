@@ -135,6 +135,32 @@ static inline unsigned vkeff_block2(double budget, double fps, double gpu90, dou
     if (rec>budget*.65) mask|=VKEFF_BLOCK_RECORD;
     return mask;
 }
+/* Core 06: actual delivered rate and CPU/GPU slack remain strict.
+ * Recording-to-GPU-end spans include queue latency, so permit up to
+ * 1.50 budgets on entry and 1.65 on exit, not unlimited latency.
+ * Require two good windows and retain the fast present-interval release.
+ * Only 60 Hz budget for now; preserve V2 as rollback. */
+static inline unsigned vkeff_block3(double budget,double fps,double gpu90,double span90,double rec,int samples) {
+    if (!(budget>=16.0 && budget<=17.5) || !vka_window_valid(fps,gpu90,span90,rec,samples))
+        return VKEFF_BLOCK_INVALID;
+    unsigned mask=0;
+    if (fps*budget/1000.0<.995) mask|=VKEFF_BLOCK_FPS;
+    if (gpu90>budget*.75) mask|=VKEFF_BLOCK_GPU;
+    if (span90>budget*1.50) mask|=VKEFF_BLOCK_SPAN;
+    if (rec>budget*.65) mask|=VKEFF_BLOCK_RECORD;
+    return mask;
+}
+static inline int vkeff_step3(vkeff_state *s,double budget,double fps,double gpu90,double span90,double rec,int samples) {
+    unsigned block=vkeff_block3(budget,fps,gpu90,span90,rec,samples);
+    if (block & VKEFF_BLOCK_INVALID) { *s=(vkeff_state){0}; return 0; }
+    if (s->enabled) {
+        if (fps*budget/1000.0<.98 || gpu90>budget*.85 || span90>budget*1.65 || rec>budget*.72)
+            *s=(vkeff_state){0};
+    } else if (!block) {
+        if (++s->good>=2) { s->enabled=1; s->good=0; }
+    } else s->good=0;
+    return s->enabled;
+}
 static inline int vkeff_fast_bad(double budget, double elapsed) {
     return !(budget>=16.0 && budget<=17.5) || elapsed>budget*2.5;
 }

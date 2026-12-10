@@ -124,6 +124,26 @@ int main(void) {
     assert(!vkpg_thermal_hold(1));
     assert(vkpg_thermal_hold(2));
     assert(vkpg_thermal_hold(3));
-    puts("Vault adaptive, read-ahead, burst, thermal and precompiler policy checks passed");
+    /* Replay representative build 58 healthy-latency windows and failure boundaries. */
+    vkeff_state e3={0};
+    assert(vkeff_block3(16.666667,60.06,11.19,25.0,9.8,300)==0);
+    assert(!vkeff_step3(&e3,16.666667,60.06,11.19,25.0,9.8,300));
+    assert(vkeff_step3(&e3,16.666667,60.05,11.43,21.0,9.71,300));
+    assert(vkeff_step3(&e3,16.666667,59.92,11.17,25.24,10.2,300));
+    assert(!vkeff_step3(&e3,16.666667,58.34,11.88,17.41,7.48,300));
+    assert(vkeff_block3(16.666667,60,11,26,9,300)==VKEFF_BLOCK_SPAN);
+    assert(vkeff_block3(16.666667,60,13,20,9,300)==VKEFF_BLOCK_GPU);
+    assert(vkeff_block3(16.666667,60,11,20,11,300)==VKEFF_BLOCK_RECORD);
+    assert(vkeff_block3(16.666667,59,11,20,9,300)==VKEFF_BLOCK_FPS);
+    assert(vkeff_block3(16.666667,60,NAN,20,9,300)==VKEFF_BLOCK_INVALID);
+    assert(vkeff_block3(25,40,11,20,9,300)==VKEFF_BLOCK_INVALID);
+    assert(!vkeff_step3(&e3,16.666667,60,11,20,9,300));
+    assert(vkeff_step3(&e3,16.666667,60,11,20,9,300));
+    assert(!vkeff_step3(&e3,16.666667,60,11,28,9,300));
+    assert(!vkeff_step3(&e3,16.666667,60,11,20,9,300));
+    assert(vkeff_step3(&e3,16.666667,60,11,20,9,300));
+    assert(!vkeff_step3(&e3,16.666667,60,15,20,9,300));
+    assert(vkeff_fast_bad(16.666667,43.7));
+    puts("Vault adaptive, read-ahead, burst, thermal, precompiler and V3 efficiency policy checks passed");
     return 0;
 }

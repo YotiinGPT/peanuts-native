@@ -44,7 +44,10 @@ public final class RunningDisplayPolicy {
 
     /** Zero releases the request. Unknown frame-generation state must never restrict its output. */
     public static int mode(int cap, int frameGenerationEnabled, int width, int height, Mode[] modes) {
-        if (cap != 30 || frameGenerationEnabled != 0) return 0;
+        return mode(cap,frameGenerationEnabled,width,height,modes,false);
+    }
+    public static int mode(int cap,int frameGenerationEnabled,int width,int height,Mode[] modes,boolean prefer60) {
+        if ((cap != 30 && !(prefer60 && cap == 60)) || frameGenerationEnabled != 0) return 0;
         int id = 0; float distance = 0.5f;
         for (Mode mode : modes) {
             float delta = Math.abs(mode.hz - 60f);

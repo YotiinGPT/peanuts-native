@@ -1,0 +1,7 @@
+# Core 06 — gameplay efficiency (build 59)
+
+Build 58 device log confirmed battery 26.0 to 39.1 C, seven ADPF on/off transitions, ten diagnostic windows blocked solely by recording-to-GPU-end span (not frame delivery). V3 uses actual rate >=99.5%, same GPU <=75% and record <=65% budget on entry; bounded span 1.50 budget (25 ms at 60), exit above 1.65 budget or existing GPU/record/FPS limits; two windows, same immediate long-present release, reset on target change. Only 60 FPS budget; no direct clock/affinity/cap/quality changes. 18 additional assertions; rollback mode 2, disable mode 0. No measurement of savings yet.
+
+BL2-only window preferred same-resolution 60 Hz at actual 60 cap, no FG, clear on pause; OS may ignore request. Existing 30 FPS/TV policy unchanged. Signed battery current/average/voltage-derived instantaneous battery-side power telemetry (not GPU power) when available. No permission or sensor polling increase. Phase label is UI state, not a perfect GPU activity classifier.
+
+Split startup shader preparation non-success reasons into lookup/stage/layout/allocation/state/link counters without changing preparation eligibility or cache stamps. Existing completed caches are not deliberately invalidated, so these counters appear only when new work is needed. The prior 19,692 aggregate count cannot be resolved retroactively. No unverified fixes to shader translation or driver. Precompiler retained. Further replay/encoder structural optimizations, actual battery-based adaptive cap and Nexus Turnip deferred pending measurement.

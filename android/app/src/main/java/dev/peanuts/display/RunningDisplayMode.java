@@ -8,6 +8,9 @@ import android.view.WindowManager;
 /** Platform mitigation for uneven 30 fps presentation observed in a high-refresh display mode; its cause remains open. */
 public final class RunningDisplayMode {
     public void update(Activity activity, String status, int frameGenerationEnabled) {
+        update(activity,status,frameGenerationEnabled,false);
+    }
+    public void update(Activity activity, String status, int frameGenerationEnabled, boolean prefer60) {
         Display display = activity.getDisplay();
         int selected = 0;
         if (display != null) {
@@ -19,7 +22,7 @@ public final class RunningDisplayMode {
                 modes[i] = new RunningDisplayPolicy.Mode(mode.getModeId(), mode.getPhysicalWidth(), mode.getPhysicalHeight(), mode.getRefreshRate());
             }
             selected = RunningDisplayPolicy.mode(RunningDisplayPolicy.effectiveCap(status), frameGenerationEnabled,
-                    current.getPhysicalWidth(), current.getPhysicalHeight(), modes);
+                    current.getPhysicalWidth(), current.getPhysicalHeight(), modes, prefer60);
             if (selected == 0 && frameGenerationEnabled == 0) selected = tv(activity, display, modes);
         }
         apply(activity, selected);

@@ -898,3 +898,5 @@ DM_VK_THERMAL_GUARD	switch	(Android, live, default 0; Core 04 BL2 default 1) reu
 
 DM_VK_PREWARM_FULL	switch	(Android, restart, default 0; Core 05 BL2 default 1) wait for known pipeline keys at startup (including a warm or partial cache), under existing DM_VK_PREWARM_MAX and memory floor; never force old Qualcomm prewarm or override DM_VK_PREWARM=0. Play anyway remains. Actual pipelines are recreated in memory from persistent driver cache where valid.
 DM_VK_PREP_THERMAL	switch	(Android, restart, default 0; Core 05 BL2 default 1) at program/key boundaries during startup preparation, pause on mapped serious/critical Android thermal status for up to 20 s; defer remaining work if still hot. No interruption of a Vulkan compile in flight. Works with existing DM_THERMAL_CAP; unknown status is not a temperature measurement.
+
+# Core 06 BL2: DM_VK_ADPF_EFFICIENT=3 (default BL2 only) conservative 60 FPS power-efficiency hint, bounded span 1.50/1.65 frame budgets, strict GPU/record/rate thresholds, same immediate long-present release. 2 restores prior policy; 0 disables. No direct clock changes.

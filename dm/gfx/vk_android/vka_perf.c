@@ -132,9 +132,11 @@ static void efficiency_window(double fps, double gpu90, double span90, double re
         int old = g_eff.enabled;
         int mode = VKA_ENV("DM_VK_ADPF_EFFICIENT", 0);
         if (!mode) { g_eff = (vkeff_state){0}; }
-        else if (mode == 2) {
-            unsigned block = vkeff_block2(g_target / 1e6, fps, gpu90, span90, record_ms, samples);
-            vkeff_step2(&g_eff, g_target / 1e6, fps, gpu90, span90, record_ms, samples);
+        else if (mode == 2 || mode == 3) {
+            unsigned block = mode == 3 ? vkeff_block3(g_target / 1e6, fps, gpu90, span90, record_ms, samples) :
+                vkeff_block2(g_target / 1e6, fps, gpu90, span90, record_ms, samples);
+            if (mode == 3) vkeff_step3(&g_eff, g_target / 1e6, fps, gpu90, span90, record_ms, samples);
+            else vkeff_step2(&g_eff, g_target / 1e6, fps, gpu90, span90, record_ms, samples);
             if (samples >= 60 && !g_eff.enabled && VKA_ENV("DM_VK_EFF_DIAG", 0))
                 VLOG("Vault ADPF entry: blocked=%#x (invalid=1 fps=2 gpu=4 span=8 record=16), good windows=%d, fps %.2f GPU %.2f span %.2f record %.2f ms",
                     block, g_eff.good, fps, gpu90, span90, record_ms);
@@ -183,11 +185,21 @@ void vka_perf_frame(double period_s) {
     int64_t tgt = pct ? span_target(period_s, pct) : vka_cap_period_clamp(period_s > 0.004 && period_s < 0.2 ? (int64_t)(period_s * 1e9) : 16666667);   // PEANUTS: the frame cap's period for the GPU floor and ADPF (0.1.8)
     pthread_mutex_lock(&g_mu);
     session_update();
-    if (g_s && tgt != g_target) { g_target = tgt; H.target(g_s, tgt); VLOG("ADPF target %.2f ms", tgt / 1e6); }
+    if (g_s && tgt != g_target) {
+        if (VKA_ENV("DM_VK_ADPF_EFFICIENT", 0)==3) {
+            if (g_eff.enabled && H.efficiency && !g_eff_failed) {
+                int r=H.efficiency(g_s,0);
+                if (r) { g_eff_failed=1; VLOG("Vault ADPF target release rejected (%d)",r); }
+                else VLOG("Vault ADPF efficiency OFF (target changed)");
+            }
+            g_eff=(vkeff_state){0};
+        }
+        g_target = tgt; H.target(g_s, tgt); VLOG("ADPF target %.2f ms", tgt / 1e6);
+    }
     // A long actual present interval releases the experimental hint immediately,
     // rather than waiting for the next five-second pace window. g_mu is already held.
     if (g_s && H.efficiency && !g_eff_failed && g_eff.enabled &&
-        VKA_ENV("DM_VK_ADPF_EFFICIENT", 0) == 2 && w0 && w > w0 &&
+        (VKA_ENV("DM_VK_ADPF_EFFICIENT", 0) == 2 || VKA_ENV("DM_VK_ADPF_EFFICIENT", 0) == 3) && w0 && w > w0 &&
         vkeff_fast_bad(tgt / 1e6, (w - w0) / 1e6)) {
         int r = H.efficiency(g_s, 0);
         g_eff = (vkeff_state){0};
