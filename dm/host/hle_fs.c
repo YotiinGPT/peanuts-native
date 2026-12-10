@@ -1286,7 +1286,7 @@ static void img_ref_cleanup(int *si) { if (*si >= 0) img_put_ref(*si); }
 #if defined(__ANDROID__)
 // One low-priority worker, one outstanding advisory request, no wait on the game path.
 // A duplicated descriptor holds the read-only file alive independently of image unmount.
-// Mode 1 retains the old single-large-read threshold, mode 2 detects sequential reads.
+// Mode 1 retains the large-read threshold; mode 2 one sequential stream; mode 3 four interleaved streams.
 static pthread_mutex_t va_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t va_cv = PTHREAD_COND_INITIALIZER;
 static int va_started, va_busy, va_fd = -1;
@@ -1316,10 +1316,12 @@ static void *vault_ahead_worker(void *arg) {
 static void vault_raw_ahead(int fd, uint64_t handle, uint64_t base, uint64_t extent, uint64_t off, uint64_t got) {
     static _Atomic int enabled = -1;
     static _Thread_local vault_seq seq;
+    static _Thread_local vault_multi_seq multi;
     int on = atomic_load_explicit(&enabled, memory_order_relaxed);
-    if (on < 0) { const char *e = getenv("DM_VAULT_NUP_READAHEAD"); on = e && *e ? atoi(e) : 0; if (on < 0 || on > 2) on = 0; atomic_store_explicit(&enabled, on, memory_order_relaxed); }
+    if (on < 0) { const char *e = getenv("DM_VAULT_NUP_READAHEAD"); on = e && *e ? atoi(e) : 0; if (on < 0 || on > 3) on = 0; atomic_store_explicit(&enabled, on, memory_order_relaxed); }
     if (!on || fd < 0) return;
-    uint64_t len = on == 2 ? vault_seq_ahead(&seq, handle, base, extent, off, got) : vault_ahead_len(base, extent, off, got);
+    uint64_t len = on == 3 ? vault_multi_ahead(&multi, handle, base, extent, off, got) :
+                   on == 2 ? vault_seq_ahead(&seq, handle, base, extent, off, got) : vault_ahead_len(base, extent, off, got);
     if (!len) return;
     int saved = errno;
     if (pthread_mutex_trylock(&va_mu)) { errno = saved; return; }

@@ -774,6 +774,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             env.add("DM_VK_ENC_ADAPTIVE=2");    // require delivered FPS loss and CPU pressure before shrinking batches
             env.add("DM_FS_SUMMARY_ONLY=1");    // retain timings/errors, avoid verbose file-path logging
             env.add("DM_VAULT_NUP_READAHEAD=2"); // bounded asynchronous sequential hints, raw NUP only
+            env.add("DM_VK_UPLOAD_INLINE_META=1"); // Core 02: bounded inline upload metadata; override with 0 for A/B
             env.add("DM_VK_COPY_REGIONS=0");     // isolate region grouping; leave upstream upload-batch default untouched
             env.add("DM_VK_ENC_SAMPLE=16");      // restore the build 50 sampling cadence for comparable diagnostics
             env.add("DM_VK_EFF_DIAG=1");         // explain blocked ADPF entry; no change to power-hint thresholds
