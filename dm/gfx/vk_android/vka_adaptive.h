@@ -43,6 +43,16 @@ static inline int vka_adaptive_step2(vka_adaptive *s, double fps, double gpu90, 
     }
     return s->mode;
 }
+/* V3: opt-in normalized policy for explicit 30/40/60 FPS windows.
+ * Preserve V2 thresholds as fractions of the frame budget, not absolute ms.
+ * Callers reset history on target changes. Never change frame rate or quality. */
+static inline int vka_adaptive_step3(vka_adaptive *s, int target, double fps, double gpu90, double span90, double rec, int samples) {
+    if ((target != 30 && target != 40 && target != 60) || !vka_window_valid(fps,gpu90,span90,rec,samples)) {
+        *s=(vka_adaptive){0}; return s->mode;
+    }
+    double scale=target/60.0;
+    return vka_adaptive_step2(s,fps/scale,gpu90*scale,span90*scale,rec*scale,samples);
+}
 static inline int vka_adaptive_batch(int mode, int batch) {
     if (batch != 8192) return batch; /* preserve custom tuning */
     return mode == VKA_ENC_PRESSURE ? 4096 : mode == VKA_ENC_ECO ? 16384 : batch;

@@ -2,7 +2,7 @@ name: Vault Native experimental APK
 
 on:
   push:
-    branches: [bl2-native, bl2-builtin-ptbr]
+    branches: [bl2-native, bl2-builtin-ptbr, native-performance-core]
   workflow_dispatch:
 
 permissions:
@@ -405,7 +405,7 @@ jobs:
           set -euo pipefail
           log="$RUNNER_TEMP/bl2-gradle.log"
           for attempt in 1 2 3; do
-            if bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.19.2-alpha -PnxVersionCode="$((1000000 + GITHUB_RUN_NUMBER))" '-PnxLabel=Vault Native' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage" 2>&1 | tee "$log"; then
+            if bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.19.3-core-alpha -PnxVersionCode="$((1000000 + GITHUB_RUN_NUMBER))" '-PnxLabel=Vault Native' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage" 2>&1 | tee "$log"; then
               exit 0
             fi
             if ! grep -Eqi 'status code 429|HTTP[^[:alnum:]]*429|Too Many Requests' "$log" || [ "$attempt" -eq 3 ]; then

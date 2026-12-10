@@ -55,6 +55,21 @@ int main(void) {
     assert(vkeff_block2(16.666667,58,14,20,12,300)==(VKEFF_BLOCK_FPS|VKEFF_BLOCK_GPU|VKEFF_BLOCK_SPAN|VKEFF_BLOCK_RECORD));
     assert(vkeff_block2(33.333333,30,10,15,7,300)==VKEFF_BLOCK_INVALID);
     assert(vkeff_block2(16.666667,60,10,15,7,0)==VKEFF_BLOCK_INVALID);
-    puts("Vault adaptive policy and read-ahead bounds: 47 checks passed");
+    vka_adaptive c={0};
+    assert(vka_adaptive_step3(&c,30,30,20,30,14,150)==VKA_ENC_NORMAL);
+    assert(vka_adaptive_step3(&c,30,30,20,30,14,150)==VKA_ENC_ECO);
+    assert(vka_adaptive_step3(&c,30,28,20,40,18,150)==VKA_ENC_NORMAL);
+    assert(vka_adaptive_step3(&c,30,28,20,40,18,150)==VKA_ENC_PRESSURE);
+    assert(vka_adaptive_step3(&c,30,30,20,40,18,150)==VKA_ENC_NORMAL);
+    assert(vka_adaptive_step3(&c,40,40,15,22.5,10.5,200)==VKA_ENC_NORMAL);
+    assert(vka_adaptive_step3(&c,40,40,15,22.5,10.5,200)==VKA_ENC_ECO);
+    assert(vka_adaptive_step3(&c,40,35,23,28,16,200)==VKA_ENC_NORMAL);
+    assert(vka_adaptive_step3(&c,40,35,15,28,16,200)==VKA_ENC_PRESSURE);
+    assert(vka_adaptive_step3(&c,60,60,10,15,7,300)==VKA_ENC_NORMAL);
+    assert(vka_adaptive_step3(&c,60,60,10,15,7,300)==VKA_ENC_ECO);
+    assert(vka_adaptive_step3(&c,45,45,10,15,7,300)==VKA_ENC_NORMAL && !c.good && !c.bad);
+    assert(vka_adaptive_step3(&c,30,30,NAN,30,14,150)==VKA_ENC_NORMAL);
+    assert(vka_adaptive_step3(&c,30,30,20,30,14,20)==VKA_ENC_NORMAL);
+    puts("Vault adaptive policy, multi-rate policy and read-ahead bounds: 61 checks passed");
     return 0;
 }

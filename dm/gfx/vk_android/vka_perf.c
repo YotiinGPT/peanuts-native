@@ -332,9 +332,13 @@ static void pace_tick(double period_s) {
     else efficiency_window(0, 0, 0, 0, 0);
     // Only tune the 60-fps window; the existing thermal cap and all synchronization remain unchanged.
     int enc_policy = VKA_ENV("DM_VK_ENC_ADAPTIVE", 0);
-    static int previous_policy;
-    if (previous_policy != enc_policy) { adaptive = (vka_adaptive){0}; previous_policy = enc_policy; }
-    if (enc_policy && wfps == 60 && th < 3) {
+    static int previous_policy, previous_target;
+    if (previous_policy != enc_policy || (enc_policy == 3 && previous_target != wfps)) { adaptive = (vka_adaptive){0}; previous_policy = enc_policy; }
+    previous_target = wfps;
+    if (enc_policy == 3) {
+        if (th >= 0 && th < 3) vka_adaptive_step3(&adaptive, wfps, nf / s, gp90, sp90, rm, samples);
+        else adaptive = (vka_adaptive){0};
+    } else if (enc_policy && wfps == 60 && th < 3) {
         if (enc_policy == 2) vka_adaptive_step2(&adaptive, nf / s, gp90, sp90, rm, samples);
         else vka_adaptive_step(&adaptive, nf / s, gp90, sp90, rm, samples);
     } else adaptive = (vka_adaptive){0};
