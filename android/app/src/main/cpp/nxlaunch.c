@@ -59,6 +59,8 @@ void nxhost_motion_sens(float factor);
 #pragma weak nxhost_fps
 #pragma weak nxhost_overlay_set
 #pragma weak nxhost_overlay_state
+#pragma weak nxhost_vault_battery_set
+void nxhost_vault_battery_set(int tenths_c);
 #pragma weak nxhost_presentation_deadline_set   // PEANUTS: active display's compositor queue lead
 #pragma weak peanuts_ovl_block   // PEANUTS: dm/peanuts/peanuts_graph.c, in libnxhost: the overlay graph's bars painted by the host every game frame
 void peanuts_ovl_block(int slot, void *px, int w, int h, int stride);   // PEANUTS: its prototype
@@ -481,6 +483,11 @@ JNIEXPORT jint JNICALL Java_dev_nxnative_android_Native_frameGenEnabled(JNIEnv *
 JNIEXPORT void JNICALL Java_dev_nxnative_android_Native_presentationDeadlineSet(JNIEnv *env, jclass cls, jlong ns) {
     (void)env; (void)cls;
     if (nxhost_presentation_deadline_set) nxhost_presentation_deadline_set(ns > 0 ? (uint64_t)ns : 0);
+}
+
+JNIEXPORT void JNICALL Java_dev_nxnative_android_Native_vaultBatterySet(JNIEnv *env, jclass cls, jint temp) {
+    (void)env; (void)cls;
+    if (nxhost_vault_battery_set) nxhost_vault_battery_set(temp);
 }
 
 // The frame rate cap (nxhost_fps_cap_set / _status): "<cap> <rates> <game fps> <limit held>" (input_android.h), "-1 0 0" when this host has no cap

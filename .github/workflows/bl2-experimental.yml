@@ -387,6 +387,7 @@ jobs:
           "$RUNNER_TEMP/vault-efficiency-check"
       - name: Test Vault adaptive encoder and raw NUP read-ahead bounds
         run: |
+          python3 dm/tools/tests/test_vk_android_results.py
           cc -std=c11 -Wall -Wextra -Werror -I dm/gfx/vk_android -I dm/host dm/host/tests/t_vault_adaptive.c -o "$RUNNER_TEMP/vault-adaptive-check"
           "$RUNNER_TEMP/vault-adaptive-check"
       - name: Test Vault sequential raw NUP read-ahead bounds
@@ -405,7 +406,7 @@ jobs:
           set -euo pipefail
           log="$RUNNER_TEMP/bl2-gradle.log"
           for attempt in 1 2 3; do
-            if bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.19.8-efficiency-alpha -PnxVersionCode="$((1000000 + GITHUB_RUN_NUMBER))" '-PnxLabel=Vault Native' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage" 2>&1 | tee "$log"; then
+            if bash ./gradlew apk -PnxApp=peanuts -PnxAppId=peanutsbl2 -PnxVersion=0.1.19.9-thermal-v2-alpha -PnxVersionCode="$((1000000 + GITHUB_RUN_NUMBER))" '-PnxLabel=Vault Native' -PnxGames="$BL2_GAMES" -PnxKits=bundled -PnxPackEngine=native -PnxPackStage="$RUNNER_TEMP/bl2-stage/stage" 2>&1 | tee "$log"; then
               exit 0
             fi
             if ! grep -Eqi 'status code 429|HTTP[^[:alnum:]]*429|Too Many Requests' "$log" || [ "$attempt" -eq 3 ]; then

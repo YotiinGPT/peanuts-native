@@ -97,6 +97,38 @@ static inline unsigned vka_thermal_step(vka_thermal_guard *s, int enabled, int s
     }
     return flags;
 }
+/* Core 07 battery policy: target 34–36 C, not a hard safety limit.
+ * Timestamp in monotonic seconds; low 16 bits encode tenths + 201.
+ * Invalid or stale readings never supply a battery hint. */
+static inline uint64_t vka_battery_pack(uint64_t sec,int temp) {
+    return temp >= -200 && temp <= 1000 ? (sec<<16)|(uint64_t)(temp+201) : 0;
+}
+static inline int vka_battery_read(uint64_t packed,uint64_t sec) {
+    uint64_t at=packed>>16;
+    if (!packed || sec<at || sec-at>45 || !(packed&65535) || (packed&65535)>1201) return -10000;
+    return (int)(packed&65535)-201;
+}
+typedef struct { int warm, last, seen; uint64_t at; } vka_battery_guard;
+static inline unsigned vka_battery_step(vka_battery_guard *s,int temp,uint64_t at,
+        int target,double fps,double gpu90,double span90,double rec,int samples) {
+    if (temp < -200 || temp > 1000) { *s=(vka_battery_guard){0}; return 0; }
+    if (!s->seen || at != s->at) {
+        int rising=s->seen && at>s->at && at-s->at<=60 && temp>=330 && temp-s->last>=5;
+        if (temp>=340 || rising) s->warm=1;
+        else if (temp<=325) s->warm=0;
+        s->seen=1; s->at=at; s->last=temp;
+    }
+    if (!s->warm) return 0;
+    unsigned flags=VKA_THERM_NO_BURST;
+    /* A longer pipelined span alone does not mean missed presents.
+     * Still require strict throughput and measured CPU/GPU slack. */
+    if ((target==30 || target==40 || target==60) && vka_window_valid(fps,gpu90,span90,rec,samples)) {
+        double budget=1000.0/target;
+        if (fps>=.995*target && gpu90<=.75*budget && span90<=1.35*budget && rec<=.60*budget)
+            flags|=VKA_THERM_LOW_SPIN;
+    }
+    return flags;
+}
 static inline int vka_thermal_spin(unsigned flags, int mode, int configured, int spin) {
     return (flags & VKA_THERM_LOW_SPIN) && mode != VKA_ENC_PRESSURE && configured == 100 && spin > 50 ? 50 : spin;
 }

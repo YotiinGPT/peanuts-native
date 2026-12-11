@@ -508,8 +508,9 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         vaultBatteryAt = now;
         try {
             android.content.Intent b = registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
-            if (b == null) { Native.note("Core battery: unavailable"); return; }
+            if (b == null) { Native.vaultBatterySet(Integer.MIN_VALUE); Native.note("Core battery: unavailable"); return; }
             int temp=b.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, Integer.MIN_VALUE);
+            Native.vaultBatterySet(temp);
             int level=b.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1);
             int scale=b.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1);
             int plugged=b.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, -1);
@@ -800,6 +801,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         if ("010096F00FF22000".equals(id)) {
             env.add("DM_VK_GPU_FLOOR=0");
             env.add("DM_VK_THERMAL_GUARD=1"); // Core 04: experimental soft guard, original OS thermal cap stays active
+            env.add("DM_VK_BATTERY_GUARD=1"); // Core 07: preventive 34–36 C battery target, no new FPS cap
             if (!dev.peanuts.build.ShaderCapture.active(this)) {
                 // Core 05: prepare the profile's shader pairs and discovered pipeline keys before play.
                 // Preserve upstream memory/driver guards, user overrides and Play anyway.

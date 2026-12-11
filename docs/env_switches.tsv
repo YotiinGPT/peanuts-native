@@ -900,3 +900,5 @@ DM_VK_PREWARM_FULL	switch	(Android, restart, default 0; Core 05 BL2 default 1) w
 DM_VK_PREP_THERMAL	switch	(Android, restart, default 0; Core 05 BL2 default 1) at program/key boundaries during startup preparation, pause on mapped serious/critical Android thermal status for up to 20 s; defer remaining work if still hot. No interruption of a Vulkan compile in flight. Works with existing DM_THERMAL_CAP; unknown status is not a temperature measurement.
 
 # Core 06 BL2: DM_VK_ADPF_EFFICIENT=3 (default BL2 only) conservative 60 FPS power-efficiency hint, bounded span 1.50/1.65 frame budgets, strict GPU/record/rate thresholds, same immediate long-present release. 2 restores prior policy; 0 disables. No direct clock changes.
+
+# Core 07 DM_VK_BATTERY_GUARD=1 (default BL2; 0 rollback): battery temperature in tenths C via weak host JNI, stale after 45 s without a Java sample; preventive no-burst at 34 C or rise >=0.5 C from previous sample at >=33 C; release <=32.5 C; low spin only with measured slack. Goal 34–36 C, not a guaranteed limit. OS protections unchanged.

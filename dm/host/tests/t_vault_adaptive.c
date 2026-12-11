@@ -144,6 +144,25 @@ int main(void) {
     assert(vkeff_step3(&e3,16.666667,60,11,20,9,300));
     assert(!vkeff_step3(&e3,16.666667,60,15,20,9,300));
     assert(vkeff_fast_bad(16.666667,43.7));
-    puts("Vault adaptive, read-ahead, burst, thermal, precompiler and V3 efficiency policy checks passed");
+    vka_battery_guard batt={0};
+    assert(vka_battery_read(vka_battery_pack(10,340),10)==340);
+    assert(vka_battery_read(vka_battery_pack(10,340),55)==340);
+    assert(vka_battery_read(vka_battery_pack(10,340),56)==-10000);
+    assert(vka_battery_read(vka_battery_pack(10,340),9)==-10000);
+    assert(!vka_battery_pack(10,-2147483647));
+    assert(!vka_battery_pack(10,1001));
+    assert(!vka_battery_step(&batt,329,10,60,60,11,20,9,300));
+    assert(vka_battery_step(&batt,334,25,60,60,11,20,9,300)==3);
+    assert(vka_battery_step(&batt,334,25,60,58,11,20,9,300)==1);
+    assert(vka_battery_step(&batt,340,40,60,60,13,20,9,300)==1);
+    assert(vka_battery_step(&batt,360,55,60,60,11,23,9,300)==1);
+    assert(vka_battery_step(&batt,350,70,60,60,11,20,11,300)==1);
+    assert(vka_battery_step(&batt,330,85,60,60,11,20,9,300)==3);
+    assert(!vka_battery_step(&batt,325,100,60,60,11,20,9,300));
+    assert(vka_battery_step(&batt,340,115,60,60,11,20,9,300)==3);
+    assert(!vka_battery_step(&batt,-10000,130,60,60,11,20,9,300));
+    assert(!batt.warm && !batt.seen);
+    assert(vka_battery_step(&batt,360,145,60,60,11,20,9,0)==1);
+    puts("Vault adaptive, read-ahead, burst, thermal, precompiler, V3 efficiency and battery policy checks passed");
     return 0;
 }

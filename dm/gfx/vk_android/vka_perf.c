@@ -46,6 +46,12 @@ static vkeff_state g_eff;
 static int g_eff_failed;   // all efficiency state is protected by g_mu
 static _Atomic int g_adaptive_encoder;
 static _Atomic unsigned g_thermal_flags;
+static _Atomic uint64_t g_battery_sample;
+uint64_t now_ns(void);
+/* Weakly forwarded by the per-title launcher. No extra polling or sysfs. */
+__attribute__((visibility("default"))) void nxhost_vault_battery_set(int temp) {
+    atomic_store_explicit(&g_battery_sample,vka_battery_pack(now_ns()/1000000000ull,temp),memory_order_relaxed);
+}
 int vka_adaptive_encoder_mode(void) { return atomic_load_explicit(&g_adaptive_encoder, memory_order_relaxed); }
 unsigned vka_thermal_encoder_flags(void) { return atomic_load_explicit(&g_thermal_flags, memory_order_relaxed); }
 
@@ -323,12 +329,14 @@ static void pace_cost(uint64_t f, double nf, uint64_t draws, double rec_ms) {
 static void pace_tick(double period_s) {
     static vkpace P; static uint64_t sampled; static vka_adaptive adaptive;
     static vka_thermal_guard thermal;
+    static vka_battery_guard battery;
     static int thermal_target;
     int ms = VKA_ENV("DM_VK_PACE_LOG", 5000);
     if (ms <= 0) {   // no timing evidence: stop preferring efficiency if logging was disabled live
         if (P.t0) { efficiency_window(0, 0, 0, 0, 0); P.t0 = 0; }
         adaptive = (vka_adaptive){0}; atomic_store_explicit(&g_adaptive_encoder, VKA_ENC_NORMAL, memory_order_relaxed);
-        thermal=(vka_thermal_guard){0}; atomic_store_explicit(&g_thermal_flags, 0, memory_order_relaxed);
+        thermal=(vka_thermal_guard){0}; battery=(vka_battery_guard){0};
+        atomic_store_explicit(&g_thermal_flags, 0, memory_order_relaxed);
         return;
     }
     uint64_t now = now_ns(), f = vka_frame(), draws = 0, rec = 0, cpu = vka_worker_sub_cpu(); mtl_stats(NULL, &draws); vka_worker_waits(NULL, &rec);
@@ -350,6 +358,18 @@ static void pace_tick(double period_s) {
     thermal_target=wfps;
     unsigned tf=vka_thermal_step(&thermal, VKA_ENV("DM_VK_THERMAL_GUARD", 0)==1,
         th, head, wfps, nf/s, gp90, sp90, rm, s>15.0 ? 0 : samples);
+    if (VKA_ENV("DM_VK_THERMAL_GUARD",0)==1 && VKA_ENV("DM_VK_BATTERY_GUARD",0)==1) {
+        uint64_t raw=atomic_load_explicit(&g_battery_sample,memory_order_relaxed);
+        int temp=vka_battery_read(raw,now/1000000000ull);
+        unsigned bf=vka_battery_step(&battery,temp,raw>>16,wfps,nf/s,gp90,sp90,rm,s>15.0?0:samples);
+        /* Invalid OS status or serious heat cannot relax spin based only on battery. */
+        if (th<0 || th>=3) bf &= VKA_THERM_NO_BURST;
+        static unsigned last_bf; static int last_temp=-10000;
+        if (bf!=last_bf || temp!=last_temp)
+            VLOG("Core battery guard: temp tenths %d, flags %u, target 340–360 tenths C",temp,bf);
+        last_bf=bf; last_temp=temp;
+        tf |= bf;
+    } else battery=(vka_battery_guard){0};
     unsigned tf_old=atomic_exchange_explicit(&g_thermal_flags, tf, memory_order_relaxed);
     if (tf_old != tf) VLOG("Core thermal guard: flags %u -> %u (1=no burst, 2=low spin), status %d, headroom %.2f, %.1f fps, GPU %.1f ms, span %.1f ms, record %.1f ms",
         tf_old, tf, th, (double)head, nf/s, gp90, sp90, rm);
